@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function validRoute(d, routeId) {
+      return d.keys().hasOnly(['id','schoolId','name','date','notes','points','segments','version','status','createdAt','updatedAt'])
+        && d.keys().hasAll(['id','schoolId','name','date','notes','points','segments','version','status','createdAt','updatedAt'])
+        && d.id == routeId && d.schoolId in ['first','second','wenhua','girls']
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.notes is string && d.notes.size() <= 500
+        && d.points is list && d.points.size() >= 2 && d.points.size() <= 100
+        && d.segments is list && d.segments.size() == d.points.size() - 1
+        && d.version is int && d.version >= 1
+        && d.createdAt is string && d.createdAt.size() <= 30
+        && d.updatedAt is string && d.updatedAt.size() <= 30
+        && d.status in ['active','deleted'];
+    }
+    function validFund(d, schoolId) {
+      return d.keys().hasOnly(['schoolId','target','raised','version','updatedAt'])
+        && d.keys().hasAll(['schoolId','target','raised','version','updatedAt'])
+        && schoolId in ['first','second','wenhua','girls'] && d.schoolId == schoolId
+        && d.target is int && d.target > 0 && d.target <= 100000000
+        && d.raised is int && d.raised >= 0 && d.raised <= 100000000
+        && d.version is int && d.version >= 1
+        && d.updatedAt is string && d.updatedAt.size() <= 30;
+    }
+    match /fundraising/{schoolId} {
+      allow read: if true;
+      allow create: if signedIn() && validFund(request.resource.data, schoolId)
+        && request.resource.data.version == 1;
+      allow update: if signedIn() && validFund(request.resource.data, schoolId)
+        && request.resource.data.version == resource.data.version + 1;
+      allow delete: if false;
+    }
+    match /routes/{routeId} {
+      // Active data public. Anonymous authenticated clients may read tombstones and missing docs for safe restore/create.
+      allow read: if signedIn() || resource.data.status == 'active';
+      allow create: if signedIn() && validRoute(request.resource.data, routeId)
+        && request.resource.data.version == 1;
+      allow update: if signedIn()
+        && validRoute(request.resource.data, routeId)
+        && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (resource.data.status == 'active' && request.resource.data.status == 'active'
+          || resource.data.status != request.resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','version','updatedAt']))
+        && getAfter(/databases/$(database)/documents/routes/$(routeId)/versions/$(string(resource.data.version))).data == resource.data;
+      allow delete: if false;
+      match /versions/{versionId} {
+        // DB administrator can recover historical data via Firebase console.
+        allow read, update, delete: if false;
+        allow create: if signedIn()
+          && request.resource.data == get(/databases/$(database)/documents/routes/$(routeId)).data
+          && versionId == string(request.resource.data.version)
+          && getAfter(/databases/$(database)/documents/routes/$(routeId)).data.version == request.resource.data.version + 1;
+      }
+    }
+  }
+}

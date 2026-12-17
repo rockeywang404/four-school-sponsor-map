@@ -1,0 +1,1 @@
+{"indexes":[],"fieldOverrides":[{"collectionGroup":"routes","fieldPath":"points","indexes":[]},{"collectionGroup":"routes","fieldPath":"segments","indexes":[]},{"collectionGroup":"versions","fieldPath":"points","indexes":[]},{"collectionGroup":"versions","fieldPath":"segments","indexes":[]}]}

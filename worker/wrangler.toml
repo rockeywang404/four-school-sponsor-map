@@ -1,0 +1,12 @@
+name = "four-school-routing"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Replace username with actual GitHub owner. Origin excludes repository path.
+ALLOWED_ORIGINS = "https://username.github.io,http://localhost:5173"
+
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "202703"
+simple = { limit = 30, period = 60 }

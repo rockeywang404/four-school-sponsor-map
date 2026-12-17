@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>RWD viewport 檢查（僅開發環境）</title>
+<style>body{font:15px system-ui;margin:16px;color:#183a2b}button,select{font:inherit;padding:8px}iframe{display:block;border:1px solid #9aada1;background:#fff;max-width:none}#frame-wrap{overflow:auto}table{border-collapse:collapse;margin:10px 0}th,td{border:1px solid #ccc;padding:5px 9px;text-align:left}h1{font-size:20px}.pass{color:#17634b}.fail{color:#a32f2f}</style>
+<h1>RWD viewport 版面測試</h1><p>使用同源 iframe 實際改變 CSS viewport，檢查可見的主要容器是否產生水平溢出。可先在 iframe 內切換地圖／統計或開啟編輯，再重新執行。</p>
+<label>測試尺寸 <select id="size"><option>320</option><option>360</option><option selected>390</option><option>412</option><option>430</option><option>768</option><option>1024</option><option>1440</option></select></label> <button id="scan">逐一檢查 8 種寬度</button>
+<table><thead><tr><th>viewport</th><th>目前主要畫面</th><th>結果</th><th>水平溢出容器</th></tr></thead><tbody id="results"></tbody></table><div id="frame-wrap"><iframe title="應用程式響應式預覽" id="frame" src="../../" width="390" height="844"></iframe></div>
+<script>
+const frame=document.getElementById('frame'),size=document.getElementById('size'),results=document.getElementById('results'),scan=document.getElementById('scan');
+const widths=[320,360,390,412,430,768,1024,1440];
+size.onchange=()=>{frame.width=size.value};
+function measure(){
+ const doc=frame.contentDocument,w=frame.contentWindow.innerWidth;
+ const active=doc.querySelector('.statistics-page')?'招商統計':doc.querySelector('.workspace.editing')?'路線編輯':'地圖';
+ const selectors=['.app','.app-header','.view-switch','.workspace','.sidebar','.edit-content','.editor-footer','.footer-buttons','.toolbar','.statistics-page','.stats-inner','.fund-grid','.fund-card','.fund-values','.modal','.data-actions'];
+ const overflow=selectors.flatMap(sel=>Array.from(doc.querySelectorAll(sel)).filter(el=>el.getClientRects().length&&el.clientWidth&&el.scrollWidth>el.clientWidth+2).map(el=>sel+' +'+(el.scrollWidth-el.clientWidth)+'px'));
+ if(doc.documentElement.scrollWidth>w+2)overflow.push('document +'+(doc.documentElement.scrollWidth-w)+'px');
+ const loaded=!!doc.querySelector('.app');
+ return {w,active,overflow,loaded};
+}
+scan.onclick=async()=>{scan.disabled=true;results.replaceChildren();for(const w of widths){frame.width=w;await new Promise(resolve=>setTimeout(resolve,350));const m=measure(),row=document.createElement('tr');for(const text of [m.w+' px',m.active,m.loaded&&!m.overflow.length?'PASS':'CHECK',m.loaded?m.overflow.join('、')||'無':'尚未載入']){const td=document.createElement('td');td.textContent=text;row.append(td)}row.children[2].className=m.loaded&&!m.overflow.length?'pass':'fail';results.append(row)}frame.width=size.value;scan.disabled=false}
+</script></html>
