@@ -1,27 +1,66 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function anonymousUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function validVersion(value) {
+      return value is int && value >= 1 && value <= 9007199254740991;
+    }
+    function validDate(value) {
+      return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+    function position(p) {
+      return p.lat is number && p.lat >= -90 && p.lat <= 90
+        && p.lng is number && p.lng >= -180 && p.lng <= 180;
+    }
+    function waypoint(p) {
+      return p is map && p.keys().hasOnly(['id','lat','lng'])
+        && p.keys().hasAll(['id','lat','lng'])
+        && p.id is string && validId(p.id) && position(p);
+    }
+    function edgeSegment(s, from, to) {
+      return s is map && s.keys().hasOnly(['id','from','to','mode','geometry','distanceMeters'])
+        && s.keys().hasAll(['id','from','to','mode','geometry','distanceMeters'])
+        && s.id is string && validId(s.id) && s.from == from.id && s.to == to.id
+        && s.geometry is list
+        && (s.mode == 'gap' && s.geometry.size() == 0 && s.distanceMeters == null
+          || s.mode == 'manual' && s.geometry.size() == 2
+            && s.distanceMeters is number && s.distanceMeters >= 0 && s.distanceMeters - s.distanceMeters == 0
+          || s.mode == 'walking' && s.geometry.size() >= 2
+            && (s.distanceMeters == null || s.distanceMeters is number
+              && s.distanceMeters >= 0 && s.distanceMeters - s.distanceMeters == 0));
+    }
+    function validRouteEdges(d) {
+      let last = d.points.size() - 1;
+      // Rules have no loop for validating each element of a variable-length list.
+      return waypoint(d.points[0]) && waypoint(d.points[last])
+        && waypoint(d.points[1]) && edgeSegment(d.segments[0], d.points[0], d.points[1])
+        && (last == 1 || waypoint(d.points[last - 1])
+          && edgeSegment(d.segments[last - 1], d.points[last - 1], d.points[last]));
+    }
     function validId(id) {
       return id.matches('^[A-Za-z0-9_-]{1,128}$') && !id.matches('^__.*__$');
     }
     function isoTimestamp(value) {
       return value is string
-        && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$');
+        && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][.][0-9]{3}Z$');
     }
     function validRoute(d, routeId) {
       return d.keys().hasOnly(['id','schoolId','name','date','notes','points','segments','version','status','createdAt','updatedAt'])
         && d.keys().hasAll(['id','schoolId','name','date','notes','points','segments','version','status','createdAt','updatedAt'])
         && d.id == routeId && validId(routeId) && d.schoolId in ['first','second','wenhua','girls']
         && d.name is string && d.name.matches('(?s).*[^\\s].*') && d.name.size() <= 80
-        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && validDate(d.date)
         && d.notes is string && d.notes.size() <= 500
         && d.points is list && d.points.size() >= 2 && d.points.size() <= 100
         && d.segments is list && d.segments.size() == d.points.size() - 1
-        && d.version is int && d.version >= 1
+        && validVersion(d.version)
         && isoTimestamp(d.createdAt)
         && isoTimestamp(d.updatedAt)
-        && d.status in ['active','deleted'];
+        && d.status in ['active','deleted']
+        && validRouteEdges(d);
     }
     function validFund(d, schoolId) {
       return d.keys().hasOnly(['schoolId','target','raised','version','updatedAt'])
@@ -29,23 +68,23 @@ service cloud.firestore {
         && schoolId in ['first','second','wenhua','girls'] && d.schoolId == schoolId
         && d.target is int && d.target > 0 && d.target <= 100000000
         && d.raised is int && d.raised >= 0 && d.raised <= 100000000
-        && d.version is int && d.version >= 1
+        && validVersion(d.version)
         && isoTimestamp(d.updatedAt);
     }
     match /fundraising/{schoolId} {
-      allow read: if true;
-      allow create: if signedIn() && validFund(request.resource.data, schoolId)
+      allow read: if anonymousUser();
+      allow create: if anonymousUser() && validFund(request.resource.data, schoolId)
         && request.resource.data.version == 1;
-      allow update: if signedIn() && validFund(request.resource.data, schoolId)
+      allow update: if anonymousUser() && validFund(request.resource.data, schoolId)
         && request.resource.data.version == resource.data.version + 1;
       allow delete: if false;
     }
     match /routes/{routeId} {
-      // Active data public. Anonymous authenticated clients may read tombstones and missing docs for safe restore/create.
-      allow read: if signedIn() || resource.data.status == 'active';
-      allow create: if signedIn() && validRoute(request.resource.data, routeId)
+      // Anonymous clients need tombstones and missing-document reads for backup and restore.
+      allow read: if anonymousUser();
+      allow create: if anonymousUser() && validRoute(request.resource.data, routeId)
         && request.resource.data.version == 1;
-      allow update: if signedIn()
+      allow update: if anonymousUser()
         && validRoute(request.resource.data, routeId)
         && request.resource.data.version == resource.data.version + 1
         && request.resource.data.createdAt == resource.data.createdAt
@@ -56,7 +95,7 @@ service cloud.firestore {
       match /versions/{versionId} {
         // DB administrator can recover historical data via Firebase console.
         allow read, update, delete: if false;
-        allow create: if signedIn()
+        allow create: if anonymousUser()
           && request.resource.data == get(/databases/$(database)/documents/routes/$(routeId)).data
           && versionId == string(request.resource.data.version)
           && getAfter(/databases/$(database)/documents/routes/$(routeId)).data.version == request.resource.data.version + 1;

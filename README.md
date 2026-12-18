@@ -1,6 +1,6 @@
 # 四校聯合音樂展演招商路線地圖
 
-版本：0.4.0（第一階段，本機 Firebase Emulator）
+版本：0.4.0（第二階段，Firebase 雲端驗收完成）
 
 ## 專案目標
 
@@ -24,8 +24,8 @@
 | 手機可拖曳面板 | 已實作，實機尚待驗收 |
 | 途經點順序拖曳 | 已實作並驗證；僅重算必要鄰接路段，禁止跨越已刪除區段排序 |
 | 各校招商目標、已募得、剩餘、達成率及合計 | 已實作，金額更新及刷新後持久化已驗證 |
-| 招商統計 Firestore collection / 規則 | 已準備，待連真實 Firebase |
-| Firebase 即時監聽、匿名驗證、版本衝突及歷史版本交易 | 支援 Auth 與 Firestore Emulator；正式 Firebase 待串接 |
+| 招商統計 Firestore collection / 規則 | 已部署 Rules 與 Indexes，通過真實 Firebase 驗收 |
+| Firebase 即時監聽、匿名驗證、版本衝突及歷史版本交易 | Auth 與 Firestore Emulator 通過；正式 Firebase 雲端已驗收 |
 | ORS foot-walking 自動貼合 | 前端介面、代理 Worker 已實作；尚未設定金鑰或實際呼叫 |
 | GitHub Actions / Pages | 工作流程已準備；尚未部署至使用者 GitHub |
 | Android/iPhone | 響應式 CSS 已實作，尚未經實機驗收 |
@@ -139,25 +139,41 @@ npm run build
 
 `test:emulator` 會啟動 Auth 和 Firestore、清除本次 demo Firestore 的測試資料、執行測試並關閉模擬器。執行前先停止同一組連接埠上的手動模擬器。
 
-手動驗收時，在第一個終端執行 `npm run emulators`，在第二個執行 `npm run dev:emulator`，開啟 http://127.0.0.1:5174/ 並確認頁首顯示「Firebase 模擬器」。兩個 Firebase 服務只監聽 `127.0.0.1`（Firestore 8080、Auth 9099），使用 `demo-four-school-sponsor-map`，首次寫入時透過 Auth Emulator 匿名驗證。此模式使用獨立草稿與記憶體匿名帳號，Firestore 資料於停止後清除。模式不讀取正式 Firebase、App Check 或 ORS 設定，也不需要登入。模擬器地圖保留學校標記、途經點與路線，省略外部街道圖磚。一般 `npm run dev` 用原有的 Firebase Web 設定或瀏覽器儲存；正式 build 使用一般模式。
+手動驗收時，在第一個終端執行 `npm run emulators`，在第二個執行 `npm run dev:emulator`，開啟 http://127.0.0.1:5174/ 並確認頁首顯示「Firebase 模擬器」。兩個 Firebase 服務只監聽 `127.0.0.1`（Firestore 8080、Auth 9099），使用 `demo-four-school-sponsor-map`，開始讀取時透過 Auth Emulator 在背景匿名驗證。此模式使用獨立草稿與記憶體匿名帳號，Firestore 資料於停止後清除。模式不讀取正式 Firebase、App Check 或 ORS 設定，也不需要登入。模擬器地圖保留學校標記、途經點與路線，省略外部街道圖磚。一般 `npm run dev` 固定使用瀏覽器儲存。
 
-## 下一階段 Firebase 正式串接
+## 資料模式
 
-官方文件：https://firebase.google.com/docs/web/setup
-1. 在 Firebase Console 建立專案，加入 Web App，取得 client config。
-2. 啟用 Authentication → Sign-in method → Anonymous。沒有操作介面登入；首次寫入或開啟雲端完整備份／復原時才背景匿名驗證。
-3. 啟用 Cloud Firestore（production mode），選擇適合區域。不要使用公開寫入測試規則。
-4. 將 .env.example 複製為 .env.local，再填 VITE_FIREBASE_API_KEY、VITE_FIREBASE_AUTH_DOMAIN、VITE_FIREBASE_PROJECT_ID、VITE_FIREBASE_APP_ID。這些是公開 Web SDK config，**不是 Admin 金鑰**。不得在任何 VITE_ 變數放秘密。
-5. 安裝／登入 Firebase CLI，確認選到正確的 project ID，部署規則與索引：
+| 模式 | 指令 | 資料來源 |
+| --- | --- | --- |
+| Local | `npm run dev`、`npm run build`、`npm run preview` | 瀏覽器儲存，忽略 Firebase Web 設定，建置輸出 `dist/` |
+| Emulator | `npm run emulators` 與 `npm run dev:emulator` | 本機 Auth／Firestore demo |
+| Cloud | `npm run dev:cloud`，或 `npm run build:cloud` 後 `npm run preview:cloud` | 指定的 Firebase Web App，雲端建置輸出 `dist-cloud/` |
 
-       npx firebase-tools login
-       npx firebase-tools deploy --only firestore --project YOUR_PROJECT_ID
+Cloud 的開發入口綁定 `127.0.0.1:5175`，缺設定、demo project ID 或預設 Auth domain 與 project ID 不符時停止啟動。Cloud 草稿以 project ID 區隔。正常測試使用記憶體或 demo Emulator。Firebase Rules 要求背景匿名認證後才讀寫，備份與復原仍可讀取軟刪除文件；歷史子集合保留給管理者。
 
-6. 檢查 Firebase Authentication 授權網域是否包含 GitHub Pages 網域；部署前依你的 App Check 規劃設定 reCAPTCHA Enterprise 網域與 Firebase Firestore App Check，先觀察再啟用 enforcement。可填 VITE_FIREBASE_APP_CHECK_SITE_KEY。
-7. 先以兩個不同瀏覽器測試新增、修改、交易衝突、軟刪除、應用規則，再讓四校使用。正式專案上的授權、App Check 及跨裝置行為需獨立驗收。
-8. 設定 Firebase 用量監控及預算告警（告警不是硬上限）。公開匿名使用者仍可修改其他人的路線；App Check、規則及歷史備份降低風險但無法確認學生身分。正式公開前接受此風險，或後續加入校方共用編輯授權。v0.3.0 為支援交易讀取不存在的 ID 及復原，匿名認證後也可讀取軟刪除路線；軟刪除不是資訊抹除。禁止存放個資。安全規則只能限制頂層結構、數量及版本，不能完整逐一驗證列表幾何，公開部署前需評估可信後端或其他寫入限制。
+## 正式 Firebase 設定
 
-Firebase 預覽與本機資料隔離，配置完成後資料來源切換至 Firestore；不會默默把測試路線上傳。若有需要保留本機資料，先匯出 JSON，待另行審核匯入流程（v0.3.0 可從「資料管理」選擇 JSON、安全預覽再匯入；不覆蓋既有 ID）。
+本機 CLI 的 `cloud` 別名對應 `four-school-sponsor-map`，採用 Spark、Firestore Standard 與台灣 `asia-east1`。雲端驗收由 loopback 預覽執行。公開網站仍未部署。
+
+1. 登入 [Firebase Console](https://console.firebase.google.com/)，建立或選擇專用 Spark 專案。建立 Cloud Firestore Standard 的 `(default)` 資料庫，選正式模式及 `asia-east1`（台灣）；確認後才建立，既有資料庫的區域不可修改。
+2. 啟用 Authentication → Sign-in method → Anonymous。在專案設定註冊 Web App，取得 Web SDK 的 `apiKey`、`authDomain`、`projectId` 及 `appId`。使用預設 `<projectId>.firebaseapp.com`。將公開值填入被 Git 忽略的 `.env.local`，欄位見 `.env.example`。
+3. 使用專案內的 CLI 登入，再核對登入身分與專案清單。在 `firebase use --add` 選擇同一 project ID，可命名為 `cloud`。比對 Console 的專案設定、Web App 與 CLI 專案 ID 後，以明確 project ID 部署 Rules 和 Indexes。此步驟會修改該雲端專案的正式存取規則。
+
+       npx --no-install firebase login
+       npx --no-install firebase projects:list
+       npx --no-install firebase use --add
+       npx --no-install firebase apps:list WEB --project YOUR_CONFIRMED_PROJECT_ID
+       npx --no-install firebase deploy --only firestore:rules,firestore:indexes --project YOUR_CONFIRMED_PROJECT_ID
+
+4. 部署索引與規則後再使用 `npm run dev:cloud`。從獨立瀏覽器設定檔確認兩個匿名帳號與即時同步。完整測試及清理記錄見 `docs/CLOUD_QA.md`。
+5. 用量查看 Firebase Console → Firestore → Usage。Spark 一個免費資料庫有 1 GiB 儲存、每日 50,000 次讀取／20,000 次寫入／20,000 次刪除，及每月 10 GiB 對外傳輸。即時訂閱、歷史快照、交易重試及資料管理都會使用配額。較詳細的數值可查 Google Cloud Console → Cloud Firestore API → Quotas。
+
+## App Check 與匿名編輯
+
+- 正式 App Check 使用 reCAPTCHA Enterprise 的公開 site key（`VITE_FIREBASE_APP_CHECK_SITE_KEY`）。在獲授權且確認方案要求後，僅登記實際正式網域，先觀察 App Check Metrics，再決定何時開始 Firestore enforcement。
+- 可選的 App Check 除錯入口是 `npm run dev:cloud-debug`，綁定 `127.0.0.1:5176`，必須在 `.firebase/app-check-debug/.env.local` 使用獨立測試 Firebase 專案及該專案 site key。它拒絕與正式設定相同的 project ID，也無法打包。SDK 產生的除錯 token 僅登記在該測試專案，切勿貼到原始碼、任何 Vite 變數、聊天或 Git，使用完即撤銷。
+- 匿名認證並不識別校方成員。知道此應用的匿名客戶端仍可讀取軟刪除資料、修改其他人的路線和四校金額，且可消耗 Spark 配額。App Check 可降低未驗證客戶端的存取，無法作為編輯者授權。正式開放前可評估經可信後端驗證的共用編輯碼，或由可信後端執行寫入、資料驗證與限流。前端內嵌共用密碼無法守住 Firestore 寫入。
+- 應用程式驗證完整幾何與 700,000 JSON UTF-8 bytes；Rules 檢查欄位、陣列數量、首尾路段與版本，但無法逐元素遍歷任意長度幾何或計算整份文件的 UTF-8 大小。Firestore 平台強制 1 MiB 文件上限。只有可信寫入端能強制完整幾何與更小的文件大小限制。
 
 ## 步行自動貼合（等拿到電腦再設定）
 
@@ -184,8 +200,8 @@ Firebase 預覽與本機資料隔離，配置完成後資料來源切換至 Fire
 2. 建立自己的 GitHub repo，git init，提交所有原始碼與 lockfile，推送 main。
 3. Repository Settings → Secrets and variables → Actions → Variables，填入前述 VITE_ 公開設定（不是 ORS secret）。
 4. Settings → Pages → Build and deployment → Source → GitHub Actions。
-5. Push main 或執行 workflow。Actions workflow 會 npm ci、npm test、build、部署 dist。
-6. 確認上架 URL；手機實機測試。若缺少 Firebase config，頁面明確顯示本機預覽，不適用正式共享。
+5. 正式 Cloud 上架獲授權後，先將 Actions 的 build 改為 `npm run build:cloud`，並將上傳路徑改為 `dist-cloud`。推送 main 之前確認部署觸發條件；目前 workflow 仍產出 Local 版本。
+6. 確認上架 URL、頁首雲端模式與授權網域，完成手機實機測試。Cloud 建置缺少設定會失敗。
 
 ## 驗收建議
 

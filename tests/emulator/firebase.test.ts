@@ -4,7 +4,7 @@ import {after,afterEach,before,beforeEach,test} from 'node:test'
 import {assertFails,assertSucceeds,initializeTestEnvironment,type RulesTestEnvironment} from '@firebase/rules-unit-testing'
 import {deleteApp} from 'firebase/app'
 import {signInAnonymously} from 'firebase/auth'
-import {collection,doc,deleteDoc,getDocFromServer,getDocsFromServer,query,setDoc,where,writeBatch} from 'firebase/firestore'
+import {collection,doc,deleteDoc,disableNetwork,enableNetwork,getDocFromServer,getDocsFromServer,query,setDoc,where,writeBatch} from 'firebase/firestore'
 import firebaseConfig from '../../firebase.json' with {type:'json'}
 import {defaultFunds} from '../../src/domain/fundraising.ts'
 import {isConflict} from '../../src/domain/persistence.ts'
@@ -59,17 +59,22 @@ test('實際匿名客戶端可寫入，另一個匿名客戶端可讀取',async(
  assert.notEqual(alice.auth.currentUser?.uid,bob.auth.currentUser?.uid)
 })
 
-test('公開讀取僅限有效路線和招商統計，未登入不能寫入',async()=>{
+test('只有匿名認證客戶端可讀寫路線與招商統計',async()=>{
  const db=signedDb(), visitor=publicDb(), item=route(), row=fund()
  const deleted={...route(),status:'deleted'}
  await assertSucceeds(setDoc(doc(db,'routes',item.id),item))
  await assertSucceeds(setDoc(doc(db,'routes',deleted.id),deleted))
  await assertSucceeds(setDoc(doc(db,'fundraising',row.schoolId),row))
- const live=await assertSucceeds(getDocsFromServer(query(collection(visitor,'routes'),where('status','==','active'))))
+ const live=await assertSucceeds(getDocsFromServer(query(collection(db,'routes'),where('status','==','active'))))
  assert.deepEqual(live.docs.map(d=>d.id),[item.id])
  await assertFails(getDocsFromServer(collection(visitor,'routes')))
  await assertFails(getDocFromServer(doc(visitor,'routes',deleted.id)))
- await assertSucceeds(getDocFromServer(doc(visitor,'fundraising',row.schoolId)))
+ await assertFails(getDocFromServer(doc(visitor,'fundraising',row.schoolId)))
+ await assertFails(getDocFromServer(doc(visitor,'routes',item.id)))
+ await assertSucceeds(getDocFromServer(doc(db,'routes',deleted.id)))
+ const differentProvider=env.authenticatedContext('password-user',{firebase:{sign_in_provider:'password'}}).firestore()
+ await assertFails(getDocFromServer(doc(differentProvider,'routes',item.id)))
+ await assertFails(setDoc(doc(differentProvider,'fundraising',row.schoolId),{...row,version:2}))
  const newRoute=route()
  await assertFails(setDoc(doc(visitor,'routes',newRoute.id),newRoute))
  await assertFails(setDoc(doc(visitor,'routes',item.id),{...item,version:2}))
@@ -237,4 +242,39 @@ test('大於版控 1 的本機備份匯入後重設版本，且重複匯入不�
  const repeat=await store.merge({routes:[{...deleted,name:'另一版本'}],funds:[{...row,raised:6000}]})
  assert.deepEqual(repeat.add,{routes:[],funds:[]})
  assert.deepEqual(await store.snapshot(),before)
+})
+
+test('規則拒絕超長文字、不安全版本與無效首尾路段',async()=>{
+ const db=signedDb(), item=route(), ref=doc(db,'routes',item.id)
+ for(const changes of [
+  {notes:'x'.repeat(501)},
+  {date:'2026-13-01'},
+  {updatedAt:'2026-01-01T24:00:00.000Z'},
+  {points:[{...item.points[0],lat:91},item.points[1]]},
+  {segments:[{...item.segments[0],to:uid()}]},
+  {segments:[{...item.segments[0],distanceMeters:-1}]}
+ ]){
+  await assertFails(setDoc(ref,{...item,...changes}))
+ }
+ await env.withSecurityRulesDisabled(context=>setDoc(doc(context.firestore(),'routes',item.id),{...item,version:Number.MAX_SAFE_INTEGER}))
+ const update=writeBatch(db)
+ update.set(ref,{...item,version:Number.MAX_SAFE_INTEGER+1})
+ update.set(doc(ref,'versions',String(Number.MAX_SAFE_INTEGER)),{...item,version:Number.MAX_SAFE_INTEGER})
+ await assertFails(update.commit())
+ assert.equal((await getDocFromServer(ref)).data()?.version,Number.MAX_SAFE_INTEGER)
+})
+
+test('SDK 斷線時拒絕要求伺服器備份，重連後可正常儲存',async()=>{
+ const store=createFirebaseStore(alice.auth,alice.db)
+ const item={...route(),version:0}
+ const draft=structuredClone(item)
+ await store.snapshot()
+ await disableNetwork(alice.db)
+ try{
+  await assert.rejects(store.snapshot())
+  assert.deepEqual(item,draft)
+ }finally{
+  await enableNetwork(alice.db)
+ }
+ assert.equal((await store.save(item,0)).version,1)
 })

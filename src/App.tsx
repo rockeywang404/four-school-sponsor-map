@@ -12,7 +12,7 @@ import {SCHOOLS,school,type SchoolId,type Point} from './domain/schools'
 import {freshRoute,copy,uid,distanceLabel,deleteRange,gapSegment,validate,reorderPoints,type Route,type Mode,type Waypoint,type Segment} from './domain/routes'
 import {cloudConfigured,getStore,localPersistence} from './services/storage'
 import {connect,walkingAvailable} from './services/routing'
-import {firebaseEmulatorMode} from './services/storageMode'
+import {firebaseAppCheckDebugMode,firebaseEmulatorMode} from './services/storageMode'
 type Panel='routes'|'layers'|'editor'|'none'
 type Notice={text:string;kind:'ok'|'error'|'info'}
 type Confirmation={title:string;message:string;action:()=>void|Promise<void>;danger?:boolean}
@@ -184,7 +184,7 @@ export default function App(){
  return <div className="app">
   <header className="app-header">
    <div className="brand"><div className="brand-mark"><Map size={27} strokeWidth={2.2}/></div><div><h1>四校招商地圖</h1><p>2027 四校聯合音樂展演</p></div></div>
-   <div className="header-actions"><span className={'connection '+((cloudConfigured||firebaseEmulatorMode)&&!syncError?'online':'')} title={firebaseEmulatorMode?'本機 Firebase Emulator':cloudConfigured?'雲端共享模式':'開發預覽，路線只儲存在目前瀏覽器'}><span className="status-dot"/>{firebaseEmulatorMode?(syncError?'模擬器同步異常':'Firebase 模擬器'):cloudConfigured?(syncError?'同步異常':'雲端模式'):persistence==='memory'?'暫存模式':'本機預覽'}</span><button className="icon-button" title="使用說明" aria-label="使用說明" onClick={()=>setInfoOpen(true)}><Info size={21}/></button></div>
+   <div className="header-actions"><span className={'connection '+((cloudConfigured||firebaseEmulatorMode)&&!syncError?'online':'')} title={firebaseEmulatorMode?'本機 Firebase Emulator':cloudConfigured?'雲端共享模式':'開發預覽，路線只儲存在目前瀏覽器'}><span className="status-dot"/>{firebaseEmulatorMode?(syncError?'模擬器同步異常':'Firebase 模擬器'):cloudConfigured?(syncError?'同步異常':firebaseAppCheckDebugMode?'App Check 除錯':'雲端模式'):persistence==='memory'?'暫存模式':'本機預覽'}</span><button className="icon-button" title="使用說明" aria-label="使用說明" onClick={()=>setInfoOpen(true)}><Info size={21}/></button></div>
   </header>
   {syncError&&<div className="error-strip" role="alert">{syncError}</div>}
   <nav className="view-switch" aria-label="頁面切換"><button className={view==='map'?'active':''} aria-pressed={view==='map'} onClick={()=>switchView('map')}><Map size={17}/> 地圖</button><button className={view==='stats'?'active':''} aria-pressed={view==='stats'} onClick={()=>switchView('stats')}><BarChart3 size={19}/> 招商統計</button><button className={dataOpen?'active':''} disabled={busy} onClick={openData}><Download size={17}/> 資料管理</button></nav>

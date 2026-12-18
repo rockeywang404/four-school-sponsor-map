@@ -4,7 +4,7 @@ import {initializeAppCheck,ReCaptchaEnterpriseProvider} from 'firebase/app-check
 import {getFirestore} from 'firebase/firestore'
 import {createFirebaseStore} from './firebaseStore'
 import {createEmulatorClients} from './firebaseEmulator'
-import {firebaseEmulatorMode} from './storageMode'
+import {firebaseAppCheckDebugMode,firebaseCloudMode,firebaseEmulatorMode} from './storageMode'
 import {createLocalStore,type Store} from './localStore'
 
 export {localPersistence} from './browserStorage'
@@ -16,7 +16,7 @@ const config={
  projectId:import.meta.env.VITE_FIREBASE_PROJECT_ID,
  appId:import.meta.env.VITE_FIREBASE_APP_ID
 }
-export const cloudConfigured=!firebaseEmulatorMode && Object.values(config).every(Boolean)
+export const cloudConfigured=firebaseCloudMode
 const localStore=createLocalStore()
 let firebaseStore:Store|undefined
 
@@ -28,6 +28,11 @@ export function getStore():Store{
   return firebaseStore=createFirebaseStore(auth,db)
  }
 
+ if(firebaseAppCheckDebugMode){
+  if(location.hostname!=='127.0.0.1')throw Error('App Check debug is restricted to 127.0.0.1.')
+  const debugGlobal=globalThis as typeof globalThis & {FIREBASE_APPCHECK_DEBUG_TOKEN?:boolean}
+  debugGlobal.FIREBASE_APPCHECK_DEBUG_TOKEN=true
+ }
  const app=initializeApp(config)
  const siteKey=import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY
  if(siteKey)initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(siteKey),isTokenAutoRefreshEnabled:true})

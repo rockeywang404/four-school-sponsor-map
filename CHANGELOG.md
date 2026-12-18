@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 第二階段（Firebase 雲端驗收）
+- Local 與 Emulator 不載入正式 Firebase 設定，Cloud 使用明確指令與獨立輸出目錄，App Check 除錯限本機和獨立專案。
+- Firestore 讀寫均要求背景匿名認證，強化欄位、版本和路線端點規則，增補離線及驗證測試。
+- 確認 Spark、Firestore Standard 與 asia-east1，部署 Rules 與 Indexes，通過雙瀏覽器及真實 SDK 驗收並清理測試資料。
+
 ## 0.4.0 — 第一階段
 - 建立 Auth 與 Firestore 的本機 demo 專案，加入獨立開發入口及草稿空間。
 - 加入 Rules Unit Testing 與 Firebase SDK 整合測試，涵蓋匿名認證、版本交易、軟刪除與復原、招商金額、拒絕不合規寫入及備份合併。

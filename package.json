@@ -10,7 +10,11 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "dev:emulator": "vite --mode emulator --host 127.0.0.1 --port 5174 --strictPort",
     "emulators": "node --experimental-strip-types scripts/firebase-emulator.mjs",
-    "test:emulator": "node --experimental-strip-types scripts/firebase-emulator.mjs test"
+    "test:emulator": "node --experimental-strip-types scripts/firebase-emulator.mjs test",
+    "dev:cloud": "vite --mode cloud --host 127.0.0.1 --port 5175 --strictPort",
+    "dev:cloud-debug": "vite --mode cloud-debug --host 127.0.0.1 --port 5176 --strictPort",
+    "build:cloud": "tsc --noEmit && vite build --mode cloud",
+    "preview:cloud": "vite preview --mode cloud --host 127.0.0.1 --port 4175 --strictPort"
   },
   "dependencies": {
     "firebase": "^11.10.0",

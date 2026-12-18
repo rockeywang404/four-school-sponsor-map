@@ -4,6 +4,7 @@ import {makeBackup,parseBackup,planMerge,type DataSet,type MergePlan} from '../d
 import {normalizeFunds} from '../domain/fundraising'
 import {school} from '../domain/schools'
 import {cloudConfigured,type Store} from '../services/storage'
+import {firebaseEmulatorMode} from '../services/storageMode'
 import type {Route} from '../domain/routes'
 import {SingleFlight} from '../domain/operation'
 interface Props {store:Store;onClose:()=>void;onNotice:(s:string)=>void;onDrafts:()=>void}
@@ -22,7 +23,7 @@ export function DataManager({store,onClose,onNotice,onDrafts}:Props){
  function recover(){if(!restore)return;void run(async()=>{await store.restore(restore);setRestore(null);setSnapshot(await store.snapshot());onNotice('路線已復原。')})}
  return <div className="modal-backdrop"><section className="modal data-modal" role="dialog" aria-modal="true" aria-labelledby="data-title">
   <div className="section-row"><h2 id="data-title">資料管理</h2><button className="icon-button" disabled={busy} onClick={onClose} aria-label="關閉資料管理"><X/></button></div>
-  <p className="muted small">{cloudConfigured?'雲端資料：備份包含可復原的軟刪除紀錄。':'本機資料：備份可供日後遷移至雲端。'} 不包含未儲存草稿；備註等路線內容會一併匯出，請勿填寫個人資訊。</p>
+  <p className="muted small">{firebaseEmulatorMode?'模擬器測試資料。':cloudConfigured?'雲端資料：備份包含可復原的軟刪除紀錄。':'本機資料：備份可供日後遷移至雲端。'} 不包含未儲存草稿；備註等路線內容會一併匯出，請勿填寫個人資訊。</p>
   <div className="data-actions"><button className="primary" disabled={busy} onClick={exportFile}><Download size={18}/>匯出完整備份</button><button className="secondary" disabled={busy} onClick={()=>file.current?.click()}><Upload size={18}/>選擇 JSON 匯入</button><input ref={file} type="file" accept=".json,application/json" hidden onChange={e=>{readFile(e.target.files?.[0]);e.target.value=''}}/></div>
   {busy&&<p className="small muted" role="status">處理資料中…</p>}{error&&<p className="form-error" role="alert">{error}</p>}
   {pending&&<div className="data-preview"><strong>匯入預覽</strong><p>新增 {pending.plan.add.routes.length} 條路線、{pending.plan.add.funds.length} 筆金額；跳過 {pending.plan.duplicates.length} 筆相同資料、{pending.plan.conflicts.length} 筆衝突。</p>{pending.plan.conflicts.length>0&&<details><summary>查看衝突（保留原資料）</summary><ul>{pending.plan.conflicts.map((c,i)=><li key={i}>{c}</li>)}</ul></details>}<p>系統會在確認時重新檢查，絕不覆蓋同 ID 的既有資料。</p><div className="modal-actions"><button className="secondary" disabled={busy} onClick={()=>setPending(null)}>取消</button><button className="primary" disabled={busy} onClick={merge}>確認合併</button></div></div>}

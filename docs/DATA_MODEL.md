@@ -43,3 +43,9 @@ Fundraising: schoolId、target、raised、version、updatedAt。未設定時各�
 ## v0.4.0 Emulator 隔離
 
 模擬器使用固定 demo 專案，文件路徑與版本交易沿用現有資料模型。瀏覽器草稿儲存在獨立的 `four-schools-emulator-drafts-v1`。Firestore 規則檢查頂層欄位、陣列長度、金額、版本和原子歷史快照。應用程式驗證逐點座標、路段拓撲與幾何。公開匿名模式允許其他匿名使用者提交符合規則的修改，巢狀幾何也無法完整由 Rules 驗證，正式公開前須確定編輯者授權與可信的寫入驗證方式。
+
+## v0.4.0 第二階段存取限制
+
+- Firebase 路線與招商統計的讀寫都需要背景匿名認證。軟刪除文件仍可用於復原與完整備份；歷史子集合僅管理者可讀取。
+- Rules 檢查頂層欄位、版本、安全整數範圍、陣列數量及首尾途經點與路段。應用程式保留所有幾何資料與 700,000 bytes JSON 的驗證；Firestore 平台文件大小上限為 1 MiB。
+- Local、Emulator、Cloud 的草稿隔離，Cloud 另外依 project ID 隔離。跨模式搬移以經審核的備份為入口。

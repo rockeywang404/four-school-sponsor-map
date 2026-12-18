@@ -73,3 +73,11 @@ Production build：通過（TypeScript + Vite）；bundle >500 KB 警告保留�
 - Rules Unit Testing 驗證未登入寫入、錯誤欄位、非法金額、跳版、履歷單獨寫入或不符、永久刪除和狀態轉換時夾帶編輯皆遭拒。
 - 並行測試發現 Firestore 可能先回報權限拒絕。資料層從伺服器確認版本確實改變時回傳版本衝突，保留既有 UI 的衝突及草稿流程。
 - 桌面瀏覽器在 `127.0.0.1:5174` 驗證 Emulator 模式標示、兩點路線儲存與重整讀取、軟刪除、復原和招商金額更新。測試金額 9,000 元顯示達成率 15%／剩餘 51,000 元，操作期間 Console 無錯誤或警告。
+
+## v0.4.0 第二階段本機驗收
+
+- 建立第一階段檢查點 `64f3fff` 前重跑 45 項單元測試、11 項 Emulator 測試及 production build，全部通過。基準標籤 `v0.3.0` 保留在 `997a0f3`。
+- 第二階段 45/45 單元及 13/13 Emulator 測試通過。包含背景匿名讀取、未認證或不同 provider 拒絕、規則欄位與版本限制、即時訂閱、交易、備份與 SDK 斷線時拒絕伺服器備份。
+- 使用假設定驗證 Local、Emulator、Cloud 及 App Check 除錯模式隔離，並檢查建置輸出。一般 production build 維持 Vite 大型 bundle 警告。
+- 正式 Firebase Rules 與 Indexes 已部署，真實雲端驗收與清理已完成。兩個瀏覽器、斷線重連及真實 SDK 的結果見 CLOUD_QA.md。
+- 取得實際 Firebase Web 設定後，重新驗證 45/45 單元及 13/13 Emulator 測試。Local 與 Cloud build 均成功，主 JS 分別為 659.23 kB 及 931.72 kB。兩者均保留 Vite 大型 bundle 警告。

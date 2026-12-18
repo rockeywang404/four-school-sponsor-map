@@ -8,7 +8,34 @@ import {active,type Store} from './localStore.ts'
 
 export function createFirebaseStore(auth:Auth,db:Firestore):Store{
  let signingIn:Promise<unknown>|null=null
- const ensureAuth=async()=>{if(auth.currentUser)return;signingIn??=signInAnonymously(auth).finally(()=>{signingIn=null});await signingIn}
+ async function ensureAuth(){
+  signingIn??=auth.authStateReady().then(async()=>{
+   if(!auth.currentUser)await signInAnonymously(auth)
+  }).finally(()=>{signingIn=null})
+  await signingIn
+ }
+ function subscribeAfterAuth(start:()=>()=>void,onError:(error:Error)=>void){
+  let cancelled=false
+  let stop:undefined|(()=>void)
+  async function connect(){
+   try{
+    await ensureAuth()
+    if(!cancelled)stop=start()
+   }catch(error){
+    if(cancelled)return
+    onError(error instanceof Error?error:Error('匿名認證失敗。'))
+    if(error instanceof FirebaseError&&error.code==='auth/network-request-failed'&&typeof window!=='undefined'){
+     window.addEventListener('online',connect,{once:true})
+    }
+   }
+  }
+  void connect()
+  return ()=>{
+   cancelled=true
+   stop?.()
+   if(typeof window!=='undefined')window.removeEventListener('online',connect)
+  }
+ }
  async function updateVersioned<T>(ref:DocumentReference,expected:number,update:(tx:Transaction)=>Promise<T>){
   try {
    return await runTransaction(db,update)
@@ -32,11 +59,11 @@ export function createFirebaseStore(auth:Auth,db:Firestore):Store{
   })
  }
  return {
-  subscribe(onData,onError){return onSnapshot(query(collection(db,'routes'),where('status','==','active')),snapshot=>{try{const routes=snapshot.docs.map(d=>d.data() as Route);validateData({routes,funds:[]});onData(active(routes))}catch(e){onError(e as Error)}},e=>onError(Error('雲端讀取失敗：'+e.message)))},
+  subscribe(onData,onError){return subscribeAfterAuth(()=>onSnapshot(query(collection(db,'routes'),where('status','==','active')),snapshot=>{try{const routes=snapshot.docs.map(d=>d.data() as Route);validateData({routes,funds:[]});onData(active(routes))}catch(e){onError(e as Error)}},e=>onError(Error('雲端讀取失敗：'+e.message))),onError)},
   save(route,expected){return mutateRoute(route,expected,'save')},
   async remove(route){await mutateRoute(route,route.version,'delete')},
   restore(route){return mutateRoute(route,route.version,'restore')},
-  subscribeFunds(onData,onError){return onSnapshot(collection(db,'fundraising'),snapshot=>{try{const rows=snapshot.docs.map(d=>d.data() as Fundraising);validateData({routes:[],funds:rows});onData(normalizeFunds(rows))}catch(e){onError(e as Error)}},e=>onError(Error('招商統計讀取失敗：'+e.message)))},
+  subscribeFunds(onData,onError){return subscribeAfterAuth(()=>onSnapshot(collection(db,'fundraising'),snapshot=>{try{const rows=snapshot.docs.map(d=>d.data() as Fundraising);validateData({routes:[],funds:rows});onData(normalizeFunds(rows))}catch(e){onError(e as Error)}},e=>onError(Error('招商統計讀取失敗：'+e.message))),onError)},
   async saveFund(row,expected){
    validateFunds(row);await ensureAuth();const ref=doc(db,'fundraising',row.schoolId)
    return updateVersioned(ref,expected,async tx=>{
