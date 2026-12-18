@@ -1,6 +1,6 @@
 # 四校聯合音樂展演招商路線地圖
 
-版本：0.4.0（第二階段，Firebase 雲端驗收完成）
+版本：0.4.0（第三階段，手動繪製 MVP）
 
 ## 專案目標
 
@@ -14,7 +14,7 @@
 | 四校固定顏色、路線圖層、獨立中性學校標記 | 已實作 |
 | 新增路線、日期、學校、名稱、備註 | 已實作，瀏覽器驗證 |
 | 手動途經點與預覽、距離估計 | 已實作，瀏覽器驗證 |
-| 拖曳、插入、刪除途經點、重算、清除 | 已實作，待完整手機驗收 |
+| 拖曳、插入、刪除途經點、清除 | 已實作，待完整手機驗收 |
 | 指定兩個既有途經點，紅色預覽、確認、保留兩側、草稿撤銷 | 已實作，瀏覽器驗證核心流程 |
 | 路線列表、草稿自動儲存及復原、複製、隱藏、軟刪除與整條路線復原 | 已實作，瀏覽器驗證 |
 | 本機資料版本衝突、保留草稿、載入最新版、另存新路線 | 已實作，兩分頁實際驗證 |
@@ -26,12 +26,12 @@
 | 各校招商目標、已募得、剩餘、達成率及合計 | 已實作，金額更新及刷新後持久化已驗證 |
 | 招商統計 Firestore collection / 規則 | 已部署 Rules 與 Indexes，通過真實 Firebase 驗收 |
 | Firebase 即時監聽、匿名驗證、版本衝突及歷史版本交易 | Auth 與 Firestore Emulator 通過；正式 Firebase 雲端已驗收 |
-| ORS foot-walking 自動貼合 | 前端介面、代理 Worker 已實作；尚未設定金鑰或實際呼叫 |
+| 路線繪製 | 本版只開放手動繪製，距離依座標估算，保留舊版道路幾何 |
 | GitHub Actions / Pages | 工作流程已準備；尚未部署至使用者 GitHub |
 | Android/iPhone | 響應式 CSS 已實作，尚未經實機驗收 |
 | 任意道路幾何點切割、跨儲存後 UI Undo、歷史版本復原 UI | 未實作；目前選擇既有途經點，撤銷限未儲存的草稿 |
 
-**預覽模式優先使用 localStorage（不可用時改用 IndexedDB、sessionStorage 或工作階段記憶體）；不是正式四校共享資料庫。** 若顯示暫存模式，重整後可能消失，請先匯出路線。 未配置 Firebase 前，不會偷偷使用示範資料或聲稱已經同步。沒有 ORS 代理 URL 時只能手動畫線，虛線不代表道路自動貼合。正式發給四校前必須完成下方部署檢查。
+**本機預覽優先使用 localStorage，並支援 IndexedDB、sessionStorage 或工作階段記憶體備援。** 若顯示暫存模式，重整後可能消失，請先匯出路線。四校共享資料使用單獨的 Cloud 模式。本版只開放手動繪製。ORS 與 Cloudflare Worker 已暫停，啟動和建置只需各資料模式的設定。正式發給四校前必須完成下方部署檢查。
 
 ## 安裝
 
@@ -40,7 +40,7 @@
     npm ci
     npm run dev
 
-開啟终端顯示的 localhost URL；要用同 Wi-Fi 的手機測試，執行：
+開啟終端顯示的 localhost URL；要用同 Wi-Fi 的手機測試，執行：
 
     npm run dev -- --host 0.0.0.0
 
@@ -50,13 +50,13 @@
     npm run build
     npm run preview
 
-正式靜態輸出為 dist/。Vite base 使用相對路徑，支援 GitHub Pages project site。
+Local 靜態輸出為 `dist/`，正式 Cloud 靜態輸出為 `dist-cloud/`。Vite base 使用 `./`，支援 GitHub Pages 專案子目錄。
 
 ## 使用方式
 
 1. 首頁預設四校同時顯示。縮放／移動自由；「四校視野」返回初始範圍。
 2. 新增路線，選擇學校、名稱、日期；在圖上逐點點擊街道路口。名稱未填自動命名，至少兩點才能儲存，錯誤會明確顯示。
-3. 手動模式請自行確認道路。若有已設定的 ORS，選擇道路貼合；系統依相鄰點順序計算，不會在錯誤時用直線冒充步行路線。
+3. 沿實際走過的道路逐點標記。手動虛線用座標計算估算距離。舊版道路幾何照常顯示、匯出及匯入。移動、插入、刪除或排序牽涉既有道路幾何時會先確認，接受後才重建受影響的路段。
 4. 可拖曳地圖上的點以調整位置，或拖曳途經點列表的把手以改變造訪順序，亦可用上下按鈕。手機面板上拉、下拉把手可切換半高、全高、收合，內容獨立捲動。排序不會跨越已刪除的缺口。
 5. 刪除路段：先選路線，再選同一路線的兩個途經點。紅色是待刪除區間，確認移除後需再按儲存。區間內節點移除，保留兩側真實路段；內部缺口不自動連接，刪除首尾區段會調整起終點。撤銷限當次草稿中，儲存後以歷史版本（管理員）復原。
 6. 清除、取消、刪除整條路線均需要確認。切換學校圖層只隱藏路線，不隱藏學校標記。備註請勿記錄姓名或聯絡資料。
@@ -104,8 +104,8 @@
       services/localStore.ts  本機資料集交易、v0.2 遷移
       services/drafts.ts      本機多草稿管理
       services/browserStorage.ts 本機儲存及降級機制
-      services/routing.ts     walking / manual routing adapter
-    tests/                    45 項自動化測試與 RWD 手動檢查
+      services/routing.ts     暫停使用的 ORS adapter
+    tests/                    Node、Firebase Emulator 自動化測試與 RWD 驗收頁
     docs/                     資料模型、QA 與手機驗收
     CHANGELOG.md              版本變更紀錄
     worker/                   Cloudflare Worker ORS 代理
@@ -175,40 +175,24 @@ Cloud 的開發入口綁定 `127.0.0.1:5175`，缺設定、demo project ID 或�
 - 匿名認證並不識別校方成員。知道此應用的匿名客戶端仍可讀取軟刪除資料、修改其他人的路線和四校金額，且可消耗 Spark 配額。App Check 可降低未驗證客戶端的存取，無法作為編輯者授權。正式開放前可評估經可信後端驗證的共用編輯碼，或由可信後端執行寫入、資料驗證與限流。前端內嵌共用密碼無法守住 Firestore 寫入。
 - 應用程式驗證完整幾何與 700,000 JSON UTF-8 bytes；Rules 檢查欄位、陣列數量、首尾路段與版本，但無法逐元素遍歷任意長度幾何或計算整份文件的 UTF-8 大小。Firestore 平台強制 1 MiB 文件上限。只有可信寫入端能強制完整幾何與更小的文件大小限制。
 
-## 步行自動貼合（等拿到電腦再設定）
+## 路線與地圖服務
 
-這個版本使用 Leaflet + OSM，沒有 Google Maps 金鑰。選用原因：不直接採用 Google Routes 的長期幾何保存假設。正式前仍需確認 ORS API 使用條款、資料授權、圖磚供應商政策與 attribution。
+目前新增或重建的路段皆為手動直線。舊資料保留 `walking`、`manual`、`gap` 結構及原有幾何。舊版草稿可恢復，後續繪製採手動。正式環境的地圖仍使用 Leaflet 與 OpenStreetMap。預設圖磚需網路，遵守 [OSM 圖磚政策](https://operations.osmfoundation.org/policies/tiles/)，替換供應商時可用 `VITE_TILE_URL` 與 `VITE_TILE_ATTRIBUTION`。
 
-1. 申請 OpenRouteService API key（https://openrouteservice.org/）。
-2. 登入 Cloudflare，進入 worker/；編輯 wrangler.toml 的 ALLOWED_ORIGINS，例如 https://YOUR_GITHUB_OWNER.github.io，注意只放 origin 不包含 repo path。
-3. 設定 ORS API secret（切勿寫入程式碼、README 或 Vite 變數）：
+ORS adapter 與 Cloudflare Worker 保留在原始碼中，暫停執行及部署。本版的 GitHub Actions 與前端執行不需要 ORS 金鑰或 Worker URL。
 
-       cd worker
-       npx wrangler login
-       npx wrangler secret put ORS_API_KEY
-       npx wrangler deploy
+## 資料備份、復原與 Pages 部署
 
-4. 將部署的 Worker HTTPS URL 填入前端 VITE_ROUTING_PROXY_URL。再重新 build。
-5. 代理只接受兩個座標、指定 origin、步行 profile，含請求數限制與逾時。Cloudflare rate limit 是分散式粗略限額；CORS 不是驗證，仍需監控 ORS 整體額度並在正式使用前調整配額。若正式規模變大，加入 App Check token 驗證或服務端限制。
-6. 驗收 API 成功、429、無道路、逾時。前端禁止以直線偽裝路線計算結果，失敗時保留舊草稿；使用者可切換手動模式。
-
-圖磚預設使用 https://tile.openstreetmap.org/{z}/{x}/{y}.png，遵守 https://operations.osmfoundation.org/policies/tiles/（包含 attribution、正常瀏覽器快取及不大量預抓）。正式視使用量改用符合需求的服務，透過 VITE_TILE_URL / VITE_TILE_ATTRIBUTION 切換。ORS 路段需在確認供應商條款後才長期存入正式資料。
-
-## GitHub Pages 遷移
-
-1. 將本 ZIP 解壓至電腦（不要包含 node_modules、dist 或 .env.local；.openai 是 ChatGPT 預覽站設定，不需遷移）。
-2. 建立自己的 GitHub repo，git init，提交所有原始碼與 lockfile，推送 main。
-3. Repository Settings → Secrets and variables → Actions → Variables，填入前述 VITE_ 公開設定（不是 ORS secret）。
-4. Settings → Pages → Build and deployment → Source → GitHub Actions。
-5. 正式 Cloud 上架獲授權後，先將 Actions 的 build 改為 `npm run build:cloud`，並將上傳路徑改為 `dist-cloud`。推送 main 之前確認部署觸發條件；目前 workflow 仍產出 Local 版本。
-6. 確認上架 URL、頁首雲端模式與授權網域，完成手機實機測試。Cloud 建置缺少設定會失敗。
+- 在 Cloud 模式開啟「資料管理」→「匯出完整備份」。定期保留 JSON 到受控位置，包含現有路線、軟刪除路線及招商統計。草稿保留在本機瀏覽器，Firestore 歷史子集合由管理者維護。
+- 路線誤刪時，在「最近刪除的路線」選擇復原。若要匯入備份，先查看重複與衝突預覽。合併只新增未存在的 ID，正式資料的歷史回復須另外由管理者處理。
+- GitHub Pages 工作流程僅手動執行。預設 `publish=false` 只跑安裝、測試與建置；公開部署需取得授權後才勾選 `publish`。完整設定、失敗排查與復原見 [GitHub Pages 部署指南](docs/GITHUB_PAGES.md)。
 
 ## 驗收建議
 
 - 四校在首頁完整可見；地圖自由縮放及移動。
 - Android Chrome / iPhone Safari：初始視野、觸控、新增點、拖曳、工具條、表單輸入及回復編輯。
 - 不同學校新增不同顏色路線；圖層顯示、隱藏、路線距離、複製。
-- 手動／道路貼合清楚區分，錯誤不寫入假路線。
+- 手動距離標示為估算。舊道路幾何保留，受影響的編輯需確認。
 - 兩個同一路線節點移除區間，保留缺口，撤銷、移除起／終點區間。
 - 本機刷新保留測試路線；配置 Firebase 後用兩裝置測即時更新及版本衝突。
 - 匿名無權限分級的風險確認、Firestore Rules 模擬器測試、備份與人工復原流程。

@@ -2,7 +2,7 @@ import {defineConfig,loadEnv} from 'vite'
 import react from '@vitejs/plugin-react'
 import {resolve} from 'node:path'
 
-const publicMapSettings=['VITE_TILE_URL','VITE_TILE_ATTRIBUTION','VITE_ROUTING_PROXY_URL']
+const publicMapSettings=['VITE_TILE_URL','VITE_TILE_ATTRIBUTION']
 const firebaseSettings=['VITE_FIREBASE_API_KEY','VITE_FIREBASE_AUTH_DOMAIN','VITE_FIREBASE_PROJECT_ID','VITE_FIREBASE_APP_ID']
 const appCheckSiteKey='VITE_FIREBASE_APP_CHECK_SITE_KEY'
 

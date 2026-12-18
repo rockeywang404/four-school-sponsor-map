@@ -81,3 +81,31 @@ Production build：通過（TypeScript + Vite）；bundle >500 KB 警告保留�
 - 使用假設定驗證 Local、Emulator、Cloud 及 App Check 除錯模式隔離，並檢查建置輸出。一般 production build 維持 Vite 大型 bundle 警告。
 - 正式 Firebase Rules 與 Indexes 已部署，真實雲端驗收與清理已完成。兩個瀏覽器、斷線重連及真實 SDK 的結果見 CLOUD_QA.md。
 - 取得實際 Firebase Web 設定後，重新驗證 45/45 單元及 13/13 Emulator 測試。Local 與 Cloud build 均成功，主 JS 分別為 659.23 kB 及 931.72 kB。兩者均保留 Vite 大型 bundle 警告。
+
+## v0.4.0 第三階段驗收
+
+| 項目 | 9d00f1e 基準 | 手動繪製 MVP |
+| --- | --- | --- |
+| Node | 45/45 | 49/49（保留原有 45 項） |
+| Firebase Emulator | 13/13 | 13/13 |
+| Local build 主 JS | 659.23 kB | 656.72 kB |
+| Cloud build 主 JS | 931.72 kB | 929.25 kB |
+
+乾淨目錄的 `npm ci` 成功。兩種建置均成功，保留 Vite 大於 500 kB 的 chunk 警告。以舊 Worker URL 哨兵重跑 Local／Cloud 建置，產物無該 URL、ORS adapter、ORS 網域或路由環境變數。自動化另驗證未提供 ORS 時兩種模式的啟動模組可載入，原有 Worker 與 adapter 保留。
+
+| 瀏覽器模擬 CSS viewport | 地圖 | 招商統計 | 路線編輯 | 編輯可視高度縮至 440px |
+| --- | --- | --- | --- | --- |
+| 320px | PASS | PASS | PASS | PASS |
+| 360px | PASS | PASS | PASS | PASS |
+| 390px | PASS | PASS | PASS | PASS |
+| 412px | PASS | PASS | PASS | PASS |
+| 430px | PASS | PASS | PASS | PASS |
+| 768px | PASS | PASS | PASS | PASS |
+| 1024px | PASS | PASS | PASS | PASS |
+| 1440px | PASS | PASS | PASS | PASS |
+
+- 同源 iframe 實測 32 組主要容器，水平溢出容忍 2px。440px 高度模擬鍵盤佔位，確認表單仍可捲動、儲存按鈕可達及少於兩點時顯示錯誤。安全區域 CSS 保留；桌面瀏覽器未驗證實機瀏海、iOS／Android 螢幕鍵盤、觸控與旋轉。
+- 瀏覽器完成四點手動繪製、上拉面板、調整標記與拖曳排序、刪點與撤銷、區間刪除留下缺口、清除與撤銷、新分頁復原草稿、儲存及重整。手動路線列表及表單標示估算距離。兩分頁提交過期版本時保留草稿並顯示載入最新版。
+- 瀏覽器匯入合成舊道路備份，顯示並保留原幾何。拖曳既有道路端點會提示，取消恢復原位，接受後撤銷可復原舊幾何。完整 JSON 下載成功，重複匯入預覽顯示跳過。測試資料僅留在當次本機預覽瀏覽器及匯出檔。
+- 從 `/four-school-sponsor-map/` 載入 Cloud production 預覽，JS 與 CSS 回傳正確內容類型及 HTTP 200，Leaflet 圖磚、縮放及背景匿名 Firebase 讀取正常。未執行 GitHub Actions 或公開 Pages 部署。
+- 真實 Firebase 回歸測試與精確清理見 CLOUD_QA.md。Firestore Rules、Indexes 及 App Check enforcement 未變更。Android/iPhone 實機、實際 Pages 網址及 App Check 兼容性仍待驗收。

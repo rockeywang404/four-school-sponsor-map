@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 第三階段（手動繪製 MVP）
+- 僅顯示手動繪製，距離標為依座標估算。暫停 ORS 與 Cloudflare Worker 的執行及環境設定。
+- 既有道路幾何保留於顯示、備份與匯入。手動編輯會先就受影響的舊道路幾何提示確認。
+- 更新 GitHub Pages 手動 workflow，預設驗證建置；明確勾選才部署 dist-cloud。
+- 新增手動編輯、舊道路相容與建置隔離測試，重跑真實 Firebase 及 RWD 驗收。
+
 ## 0.4.0 — 第二階段（Firebase 雲端驗收）
 - Local 與 Emulator 不載入正式 Firebase 設定，Cloud 使用明確指令與獨立輸出目錄，App Check 除錯限本機和獨立專案。
 - Firestore 讀寫均要求背景匿名認證，強化欄位、版本和路線端點規則，增補離線及驗證測試。

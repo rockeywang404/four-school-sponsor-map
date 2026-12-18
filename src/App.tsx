@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent} from 'react'
-import {Map,MapPin,Plus,Layers3,List,Scissors,LocateFixed,ChevronDown,ChevronUp,Check,Undo2,X,Trash2,Copy,Eye,EyeOff,Pencil,Download,Route as RouteIcon,School,Info,Wifi,AlertCircle,RefreshCw,Menu,Move,Footprints,ArrowLeft,ChevronRight,BarChart3,GripHorizontal} from 'lucide-react'
+import {Map,MapPin,Plus,Layers3,List,Scissors,LocateFixed,ChevronDown,ChevronUp,Check,Undo2,X,Trash2,Copy,Eye,EyeOff,Pencil,Download,Route as RouteIcon,School,Info,Wifi,AlertCircle,Menu,Move,ArrowLeft,ChevronRight,BarChart3,GripHorizontal} from 'lucide-react'
 import {MapView} from './components/MapView'
 import {Statistics} from './components/Statistics'
 import {DataManager} from './components/DataManager'
@@ -9,9 +9,9 @@ import {SingleFlight,acceptResult} from './domain/operation'
 import {WaypointList} from './components/WaypointList'
 import {defaultFunds,type Fundraising} from './domain/fundraising'
 import {SCHOOLS,school,type SchoolId,type Point} from './domain/schools'
-import {freshRoute,copy,uid,distanceLabel,deleteRange,gapSegment,validate,reorderPoints,type Route,type Mode,type Waypoint,type Segment} from './domain/routes'
+import {freshRoute,copy,uid,distanceLabel,deleteRange,manualSegment,validate,reorderPoints,type Route} from './domain/routes'
 import {cloudConfigured,getStore,localPersistence} from './services/storage'
-import {connect,walkingAvailable} from './services/routing'
+import {insertWaypoint,moveWaypoint,removeWaypoint,removedWalkingSegments} from './domain/manualEditing'
 import {firebaseAppCheckDebugMode,firebaseEmulatorMode} from './services/storageMode'
 type Panel='routes'|'layers'|'editor'|'none'
 type Notice={text:string;kind:'ok'|'error'|'info'}
@@ -45,7 +45,6 @@ export default function App(){
  const draftRef=useRef<Route|null>(null)
  function setDraft(d:Route|null){draftRef.current=d;setDraftState(d)}
  const [history,setHistory]=useState<Route[]>([])
- const [mode,setMode]=useState<Mode>(walkingAvailable?'walking':'manual')
  const [deleting,setDeleting]=useState(false)
  const [pickForDelete,setPickForDelete]=useState(false)
  const [range,setRange]=useState<number[]>([])
@@ -69,10 +68,10 @@ export default function App(){
  useEffect(()=>{let live=true;listDrafts().then(records=>{if(live){setRecoveries(records);setRecoveryOpen(records.length>0)}}).catch(e=>{if(live)setDraftError(e.message)}).finally(()=>{if(live)setDraftReady(true)});return()=>{live=false}},[])
  useEffect(()=>{
   if(!draft||!draftKey.current)return
-  const record:DraftRecord={id:draftKey.current,route:copy(draft),mode,savedAt:new Date().toISOString()}
+  const record:DraftRecord={id:draftKey.current,route:copy(draft),mode:'manual',savedAt:new Date().toISOString()}
   let live=true;putDraft(record).then(()=>{if(live)setDraftError('')}).catch(e=>{if(live)setDraftError('草稿無法自動備份：'+e.message)})
   return()=>{live=false}
- },[draft,mode])
+ },[draft])
  useEffect(()=>{
   // Keep form controls reachable when the virtual keyboard shrinks the visual viewport.
   const viewport=window.visualViewport;if(!viewport)return
@@ -96,54 +95,50 @@ export default function App(){
  function begin(route?:Route,del=false){
   if(gate.current.busy||draftRef.current||!draftReady)return
   const d=route?copy(route):freshRoute(schoolFilter.length===1?schoolFilter[0]:'first')
-  draftKey.current=uid();setConflict(false);setSaveError('');setView('map');setFullSheet(false);setDraft(d);setHistory([]);setRange([]);setSelected(null);setInsertAfter(false);setMode(walkingAvailable&&(!route||route.segments.some(s=>s.mode==='walking'))?'walking':'manual');setDeleting(del);setPickForDelete(false);setPanel('editor');setExpanded(true)
+  draftKey.current=uid();setConflict(false);setSaveError('');setView('map');setFullSheet(false);setDraft(d);setHistory([]);setRange([]);setSelected(null);setInsertAfter(false);setDeleting(del);setPickForDelete(false);setPanel('editor');setExpanded(true)
   if(route){setActiveId(route.id);goto(route)}
  }
- function update(next:Route,captured:Route|null=draft){if(!captured||!acceptResult(draftRef.current,captured,next))return;setSaveError('');setHistory(h=>[...h.slice(-49),copy(captured)]);setDraft(next);setRange([]);setSelected(null);setInsertAfter(false)}
+ function update(next:Route,captured:Route|null=draft){if(!captured||!acceptResult(draftRef.current,captured,next))return false;setSaveError('');setHistory(h=>[...h.slice(-49),copy(captured)]);setDraft(next);setRange([]);setSelected(null);setInsertAfter(false);return true}
  function undo(){if(gate.current.busy||!history.length)return;setSaveError('');setDraft(history.at(-1)!);setHistory(h=>h.slice(0,-1));setRange([]);setSelected(null);setInsertAfter(false);flash('已撤銷上一個操作')}
  async function withBusy(fn:()=>Promise<void>){if(!gate.current.enter())return;setBusy(true);try{await fn()}catch(e){flash(e instanceof Error?e.message:'操作失敗，請重試。','error')}finally{gate.current.leave();setBusy(false)}}
  function patch<K extends keyof Route>(key:K,value:Route[K]){if(gate.current.busy||!draftRef.current)return;update({...draftRef.current,[key]:value},draftRef.current)}
- async function addPoint(p:Point){
-  if(!draft||deleting||gate.current.busy)return
-  const before=draft, n:Waypoint={...p,id:uid()}
+ function applyWaypointEdit(before:Route,next:Route,done?:()=>void){
+  const apply=()=>{if(update(next,before))done?.()}
+  const affected=removedWalkingSegments(before,next)
+  if(affected===0){apply();return}
+  setConfirm({
+   title:'調整含有既有道路幾何的路線？',
+   message:`此操作會移除 ${affected} 段既有道路幾何。需要重新連接的路段將改為手動直線，其他路段會保留。儲存前仍可撤銷。`,
+   action:apply
+  })
+ }
+ function addPoint(p:Point){
+  const before=draftRef.current
+  if(!before||deleting||gate.current.busy||confirm)return
   if(before.points.length>=100){flash('已達 100 個途經點上限，請先儲存或拆分路線。','error');return}
-  if(!before.points.length){update({...before,points:[n]});return}
-  await withBusy(async()=>{
-   const index=insertAfter&&selected!==null?selected:before.points.length-1
-   const points=[...before.points.slice(0,index+1),n,...before.points.slice(index+1)]
-   const a=before.points[index],b=before.points[index+1],old=before.segments[index]
-   const newSegments:Segment[]=b&&old?.mode==='gap'?[gapSegment(a,n),gapSegment(n,b)]:[await connect(a,n,mode),...(b?[await connect(n,b,mode)]:[])]
-   const segments=[...before.segments.slice(0,index),...newSegments,...before.segments.slice(index+(b?1:0))]
-   update({...before,points,segments});if(fullSheet)setFullSheet(false)
-  })
+  const after=insertAfter&&selected!==null?selected:before.points.length-1
+  applyWaypointEdit(before,insertWaypoint(before,{...p,id:uid()},after),()=>{if(fullSheet)setFullSheet(false)})
  }
- async function movePoint(i:number,p:Point){
-  if(!draft||deleting||gate.current.busy)return
-  const before=draft,points=before.points.map((v,j)=>i===j?{...v,...p}:v)
-  await withBusy(async()=>{
-   const segments=await Promise.all(before.segments.map((s,j)=>j!==i&&j!==i-1?Promise.resolve(s):s.mode==='gap'?Promise.resolve(gapSegment(points[j],points[j+1])):connect(points[j],points[j+1],mode)))
-   update({...before,points,segments})
-  })
+ function movePoint(i:number,p:Point){
+  const before=draftRef.current
+  if(!before||deleting||gate.current.busy||confirm)return
+  const point=before.points[i]
+  if(!point||point.lat===p.lat&&point.lng===p.lng)return
+  applyWaypointEdit(before,moveWaypoint(before,i,p))
  }
- async function removePoint(i:number){
-  if(!draft||gate.current.busy)return
-  const before=draft,points=before.points.filter((_,j)=>i!==j)
-  await withBusy(async()=>{
-   let segments:Segment[]
-   if(i===0)segments=before.segments.slice(1)
-   else if(i===before.points.length-1)segments=before.segments.slice(0,-1)
-   else{
-    const gap=before.segments[i-1].mode==='gap'||before.segments[i].mode==='gap'
-    const next=gap?gapSegment(before.points[i-1],before.points[i+1]):await connect(before.points[i-1],before.points[i+1],mode)
-    segments=[...before.segments.slice(0,i-1),next,...before.segments.slice(i+1)]
-   }
-   update({...before,points,segments});flash('已刪除途經點，可撤銷。')
-  })
+ function removePoint(i:number){
+  const before=draftRef.current
+  if(!before||deleting||gate.current.busy||confirm)return
+  if(!before.points[i])return
+  applyWaypointEdit(before,removeWaypoint(before,i),()=>flash('已刪除途經點，可撤銷。'))
  }
- async function recalc(){if(!draft)return;const before=draft;await withBusy(async()=>{const segments:Segment[]=[];for(let i=0;i<before.segments.length;i++){segments.push(before.segments[i].mode==='gap'?before.segments[i]:await connect(before.points[i],before.points[i+1],mode))}update({...before,segments});flash('已重新計算路線。')})}
  async function reorder(from:number,to:number){
-  if(!draft||deleting||gate.current.busy||from===to)return
-  const before=draft;await withBusy(async()=>{const next=await reorderPoints(before,from,to,(a,b)=>connect(a,b,mode));update(next);flash('已調整途經點順序，可撤銷。')})
+  const before=draftRef.current
+  if(!before||deleting||gate.current.busy||confirm||from===to)return
+  await withBusy(async()=>{
+   const next=await reorderPoints(before,from,to,async(a,b)=>manualSegment(a,b))
+   applyWaypointEdit(before,next,()=>flash('已調整途經點順序，可撤銷。'))
+  })
  }
  function selectPoint(i:number){
   if(gate.current.busy)return
@@ -174,7 +169,7 @@ export default function App(){
  function openData(){if(gate.current.busy)return;if(draftRef.current){flash('請先儲存或取消目前路線，再開啟資料管理。','info');return}setDataOpen(true)}
  function restoreDraft(selectedRecord:DraftRecord){
   if(gate.current.busy||draftRef.current)return
-  void withBusy(async()=>{const record=await takeDraft(selectedRecord.id);setRecoveries(r=>r.filter(v=>v.id!==selectedRecord.id));draftKey.current=record.id;setDraft(copy(record.route));setMode(walkingAvailable?record.mode:'manual');setHistory([]);setRange([]);setSelected(null);setInsertAfter(false);setDeleting(false);setPickForDelete(false);setSaveError('');setConflict(false);setView('map');setPanel('editor');setExpanded(true);setFullSheet(false);setRecoveryOpen(false);setActiveId(record.route.id);if(record.route.points.length)goto(record.route);flash('已恢復未儲存草稿。')})
+  void withBusy(async()=>{const record=await takeDraft(selectedRecord.id);setRecoveries(r=>r.filter(v=>v.id!==selectedRecord.id));draftKey.current=record.id;setDraft(copy(record.route));setHistory([]);setRange([]);setSelected(null);setInsertAfter(false);setDeleting(false);setPickForDelete(false);setSaveError('');setConflict(false);setView('map');setPanel('editor');setExpanded(true);setFullSheet(false);setRecoveryOpen(false);setActiveId(record.route.id);if(record.route.points.length)goto(record.route);flash('已恢復未儲存草稿。')})
  }
  function discardDraft(record:DraftRecord){setConfirm({title:'捨棄這筆草稿？',message:'只移除未儲存草稿，正式路線不受影響。',danger:true,action:()=>withBusy(async()=>{await forgetDraft(record.id);setRecoveries(r=>r.filter(v=>v.id!==record.id));if(recoveries.length===1)setRecoveryOpen(false);flash('已捨棄草稿。')})})}
  function reloadLatest(){if(!draftRef.current)return;const id=draftRef.current.id;setConfirm({title:'載入最新路線？',message:'這會捨棄目前草稿中的修改，請先確認不需要保留。',danger:true,action:()=>withBusy(async()=>{const data=await store.snapshot(),route=data.routes.find(r=>r.id===id&&r.status==='active');if(!route){flash('此路線已刪除，可保留草稿或另存新路線。','error');return}setHistory([]);setDraft(copy(route));setConflict(false);setSaveError('');setDeleting(false);setRange([]);setSelected(null);setInsertAfter(false);goto(route);flash('已載入最新版本。')})})}
@@ -200,7 +195,7 @@ export default function App(){
        <label className="field">所屬學校<select value={draft.schoolId} disabled={busy} onChange={e=>patch('schoolId',e.target.value as SchoolId)}>{SCHOOLS.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label>
        <label className="field">路線名稱<input maxLength={80} value={draft.name} disabled={busy} placeholder="選填，未填會自動命名" onChange={e=>patch('name',e.target.value)}/></label>
        <label className="field">招商日期<input type="date" value={draft.date} disabled={busy} onChange={e=>patch('date',e.target.value)}/></label>
-       <div className="field">繪製模式<div className="segmented"><button disabled={!walkingAvailable||busy} className={mode==='walking'?'chosen':''} onClick={()=>setMode('walking')}><Footprints size={16}/>道路貼合</button><button disabled={busy} className={mode==='manual'?'chosen':''} onClick={()=>setMode('manual')}><Pencil size={16}/>手動繪製</button></div>{!walkingAvailable&&<small>道路服務尚未設定；手動線段不代表已貼合道路。</small>}</div>
+       <div className="field">繪製模式<strong className="mode-status"><Pencil size={16}/>手動繪製</strong><small>距離依繪製座標估算。{draft.segments.some(s=>s.mode==='walking')&&' 已保留既有道路幾何。'}</small></div>
        <div className="instruction-panel"><MapPin size={20}/><div><strong>{insertAfter?'在選取途經點後插入':draft.points.length?'繼續點擊地圖':'點擊地圖設定起點'}</strong><p>{insertAfter?'點擊地圖新增中間的途經點。':'點擊路口新增途經點，拖曳標記可調整位置。'}</p></div></div>
       </>}
       <div className="point-section"><div className="section-row"><strong>途經點 ({draft.points.length})</strong><span>{distanceLabel(draft)}</span></div>
@@ -208,7 +203,7 @@ export default function App(){
       </div>
       {!deleting&&selected!==null&&<button className="secondary full" disabled={busy} onClick={()=>{setInsertAfter(true);setExpanded(false);setFullSheet(false)}}><Plus size={18}/> 在第 {selected+1} 點後新增</button>}
       {!deleting&&<><label className="field">備註（選填）<textarea rows={2} maxLength={500} placeholder="例如：只記錄實際走過的道路" value={draft.notes} disabled={busy} onChange={e=>patch('notes',e.target.value)}/></label>
-       <div className="editor-tools"><button disabled={busy||!draft.segments.length} className="secondary" onClick={recalc}><RefreshCw size={16}/>重新計算</button><button disabled={busy||draft.points.length<2} className="secondary" onClick={()=>{setDeleting(true);setRange([])}}><Scissors size={16}/>刪除路段</button><button disabled={busy||!draft.points.length} className="secondary danger-text" onClick={()=>setConfirm({title:'清除整條草稿路線？',message:'會移除所有途經點及道路區段，但可以撤銷，且已儲存資料不變。',danger:true,action:()=>update({...draft,points:[],segments:[]})})}><Trash2 size={16}/>清除路線</button></div></>}
+       <div className="editor-tools"><button disabled={busy||draft.points.length<2} className="secondary" onClick={()=>{setDeleting(true);setRange([])}}><Scissors size={16}/>刪除路段</button><button disabled={busy||!draft.points.length} className="secondary danger-text" onClick={()=>setConfirm({title:'清除整條草稿路線？',message:'會移除所有途經點及道路區段，但可以撤銷，且已儲存資料不變。',danger:true,action:()=>{update({...draft,points:[],segments:[]})}})}><Trash2 size={16}/>清除路線</button></div></>}
      </div>
      <div className="editor-footer">{saveError&&<p className="form-error" role="alert">{saveError}</p>}{conflict&&<div className="conflict-actions"><button className="secondary" disabled={busy} onClick={reloadLatest}>載入最新版</button><button className="secondary" disabled={busy} onClick={saveAsNew}>另存新路線</button></div>}
       {(persistence==='memory'||persistence==='session')&&<p className="small muted">{persistence==='memory'?'草稿只在記憶體，重新載入會消失。':'草稿只在目前分頁，關閉分頁可能消失。'}</p>}<div className="draft-summary"><span style={{color:school(draft.schoolId).color}}><span className="color-dot" style={{background:school(draft.schoolId).color}}/>{school(draft.schoolId).name}</span><span>{draft.points.length} 點 · {distanceLabel(draft)}</span>{busy&&<span className="loading-text">處理中…</span>}</div>
@@ -244,6 +239,6 @@ export default function App(){
   {dataOpen&&<DataManager store={store} onClose={()=>setDataOpen(false)} onNotice={flash} onDrafts={()=>{setDataOpen(false);openRecoveries()}}/>}
   {recoveryOpen&&<div className="modal-backdrop"><section className="modal data-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title"><div className="section-row"><h2 id="recovery-title">未完成的路線草稿</h2><button className="icon-button" disabled={busy} aria-label="關閉草稿清單" onClick={()=>setRecoveryOpen(false)}><X/></button></div><p>草稿只儲存在目前瀏覽器，尚未成為正式招商路線。</p>{recoveries.length===0?<p className="muted">沒有待恢復的草稿。</p>:recoveries.map(record=><div className="recovery-row" key={record.id}><strong>{record.route.name||school(record.route.schoolId).name+' 未命名路線'}</strong><small>{record.route.points.length} 點 · {new Date(record.savedAt).toLocaleString('zh-TW')}</small><div className="data-actions"><button className="primary" disabled={busy||!draftReady} onClick={()=>restoreDraft(record)}>恢復草稿</button><button className="secondary danger-text" disabled={busy} onClick={()=>discardDraft(record)}>捨棄</button></div></div>)}<button className="secondary full" disabled={busy} onClick={()=>setRecoveryOpen(false)}>稍後處理</button></section></div>}
   {confirm&&<div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true"><h2>{confirm.title}</h2><p>{confirm.message}</p><div className="modal-actions"><button className="secondary" onClick={()=>setConfirm(null)}>返回</button><button className={'primary '+(confirm.danger?'destructive':'')} onClick={()=>{const action=confirm.action;setConfirm(null);void action()}}>確認</button></div></section></div>}
-  {infoOpen&&<div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true"><div className="section-row"><h2>使用說明</h2><button className="icon-button" aria-label="關閉說明" onClick={()=>setInfoOpen(false)}><X/></button></div><ol className="help-list"><li>點擊新增路線，設定學校、名稱及日期。</li><li>點擊地圖新增途經點，拖曳可調整。手動繪製請沿街道逐點記錄；虛線不代表道路自動貼合。</li><li>點擊刪除路段，再選擇同一條路線的兩個途經點，確認後保留兩側道路。</li><li>儲存前可撤銷或取消。請不要輸入聯絡資料或其他個人資訊。</li></ol><div className="instruction-panel"><Info size={20}/><p>{firebaseEmulatorMode?storageNote:cloudConfigured?'目前設定雲端共享模式。':'目前為開發預覽。Firebase 與步行 API 尚待設定。'+storageNote}</p></div><button className="secondary full" disabled={!!draft||busy||!draftReady} onClick={()=>{setInfoOpen(false);openRecoveries()}}>查看未完成草稿</button><button className="primary full" onClick={()=>setInfoOpen(false)}>了解</button><p className="small muted"><a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">回報地圖資料問題</a></p></section></div>}
+  {infoOpen&&<div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true"><div className="section-row"><h2>使用說明</h2><button className="icon-button" aria-label="關閉說明" onClick={()=>setInfoOpen(false)}><X/></button></div><ol className="help-list"><li>點擊新增路線，設定學校、名稱及日期。</li><li>點擊地圖新增途經點，拖曳可調整。手動繪製請沿街道逐點記錄，虛線的距離是依座標估算。</li><li>點擊刪除路段，再選擇同一條路線的兩個途經點，確認後保留兩側道路。</li><li>儲存前可撤銷或取消。請不要輸入聯絡資料或其他個人資訊。</li></ol><div className="instruction-panel"><Info size={20}/><p>{storageNote}</p></div><button className="secondary full" disabled={!!draft||busy||!draftReady} onClick={()=>{setInfoOpen(false);openRecoveries()}}>查看未完成草稿</button><button className="primary full" onClick={()=>setInfoOpen(false)}>了解</button><p className="small muted"><a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">回報地圖資料問題</a></p></section></div>}
  </div>
 }

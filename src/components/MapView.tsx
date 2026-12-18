@@ -22,7 +22,6 @@ export function MapView(props:Props){
   if(firebaseEmulatorMode){
    map.attributionControl.addAttribution('模擬器測試地圖')
   }else{
-   if(import.meta.env.VITE_ROUTING_PROXY_URL)map.attributionControl.addAttribution('<a href="https://openrouteservice.org/">openrouteservice.org</a>');
    const tile=L.tileLayer(import.meta.env.VITE_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
      maxZoom:19,attribution:import.meta.env.VITE_TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
    }).addTo(map)
@@ -82,7 +81,7 @@ export function MapView(props:Props){
     const marker=L.marker(xy(p),{draggable:props.canEdit&&!props.deleting&&!props.busy,keyboard:true,zIndexOffset:500,
      icon:L.divIcon({className:'waypoint-marker',html:'<span style="--point-color:'+color+'" class="waypoint '+(selected?'selected':'')+'">'+(i===0?'起':i===route.points.length-1?'終':String(i+1))+'</span>',iconSize:[34,34],iconAnchor:[17,17]}),title:'途經點 '+(i+1)}).addTo(group)
     marker.on('click',()=>latest.current.onPointClick(i))
-    marker.on('dragend',()=>{const position=marker.getLatLng();latest.current.onPointMove(i,{lat:position.lat,lng:position.lng})})
+    marker.on('dragend',()=>{const position=marker.getLatLng();marker.setLatLng(xy(p));latest.current.onPointMove(i,{lat:position.lat,lng:position.lng})})
    })
   }
  },[ready,props.routes,props.draft,props.activeId,props.deleting,props.range,props.selectedIndex,props.canEdit,props.busy])

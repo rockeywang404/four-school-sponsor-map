@@ -29,7 +29,7 @@ export function manualSegment(a:Waypoint,b:Waypoint):Segment {
 }
 export const gapSegment=(a:Waypoint,b:Waypoint):Segment=>({id:uid(),from:a.id,to:b.id,mode:'gap',geometry:[],distanceMeters:null})
 export function distance(route:Route){return route.segments.reduce((sum,s)=>sum+(s.distanceMeters??0),0)}
-export function distanceLabel(route:Route){if(!route.segments.some(s=>s.mode!=='gap'))return '尚無路段'; const d=distance(route);if(route.segments.some(s=>s.mode!=='gap'&&s.distanceMeters===null))return '部分距離未知';return (route.segments.some(s=>s.mode==='manual')?'約 ':'')+(d>=1000?(d/1000).toFixed(2)+' km':Math.round(d)+' m')}
+export function distanceLabel(route:Route){if(!route.segments.some(s=>s.mode!=='gap'))return '尚無路段'; const d=distance(route);if(route.segments.some(s=>s.mode!=='gap'&&s.distanceMeters===null))return '部分距離未知';return (route.segments.some(s=>s.mode==='manual')?'估算 ':'')+(d>=1000?(d/1000).toFixed(2)+' km':Math.round(d)+' m')}
 export function deleteRange(route:Route,start:number,end:number):Route {
   const [a,b]=[Math.min(start,end),Math.max(start,end)]
   if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b>=route.points.length||a===b)throw Error('請選擇兩個不同的途經點。')

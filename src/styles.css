@@ -100,12 +100,10 @@ a{color:var(--green)}
 .edit-sidebar .panel-heading{border-bottom:1px solid var(--border);padding:16px 20px}
 .edit-sidebar .panel-heading h2{font-size:22px}
 .edit-content{display:flex;flex-direction:column;gap:13px}
+.mode-status{display:flex;align-items:center;gap:8px;color:var(--green)}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:#43564d;flex-shrink:0}
 .field input,.field select,.field textarea{width:100%;border:1px solid #d9e3dc;border-radius:10px;background:white;color:#263c31;padding:10px 12px;font-size:16px;font-weight:500;min-height:45px;resize:vertical}
 .field small{font-weight:500;line-height:1.5;color:#8b6c34}
-.segmented{display:flex;background:#eff3f0;border-radius:11px;padding:4px;gap:4px}
-.segmented button{flex:1;min-height:43px;background:transparent;border-radius:8px;color:#64746c}
-.segmented .chosen{background:white;color:var(--green);box-shadow:0 2px 5px #203d2916}
 .instruction-panel{display:flex;align-items:flex-start;gap:10px;background:#e9f4ed;border:1px solid #d6e9de;color:#39644d;border-radius:12px;padding:12px;font-size:13px}
 .instruction-panel svg{flex-shrink:0;margin-top:2px}
 .instruction-panel p{margin-top:3px;font-weight:400}
