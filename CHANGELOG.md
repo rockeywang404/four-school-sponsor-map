@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 第一階段
+- 建立 Auth 與 Firestore 的本機 demo 專案，加入獨立開發入口及草稿空間。
+- 加入 Rules Unit Testing 與 Firebase SDK 整合測試，涵蓋匿名認證、版本交易、軟刪除與復原、招商金額、拒絕不合規寫入及備份合併。
+- 強化路線識別碼、名稱與時間戳格式的規則，納入 Emulator 與 Worker 的本機檔案忽略規則。
+- 將 Firebase Firestore 傳遞使用的 @grpc/grpc-js 鎖定為含修補的 1.13.6，保留 Firebase 11 SDK。
+
 ## 0.3.0 — 2026-12-17
 ### 新增
 - 獨立本機草稿自動儲存、恢復／捨棄／延後處理，可同時保留多筆草稿。

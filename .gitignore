@@ -5,3 +5,15 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+# Firebase / Wrangler local data and credentials
+.firebase/
+firebase-export-*/
+.wrangler/
+.dev.vars
+.dev.vars.*
+*-firebase-adminsdk-*.json
+serviceAccount*.json
+service-account*.json
+*.pem
+*.key

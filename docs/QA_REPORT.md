@@ -56,3 +56,20 @@ Production build：通過（TypeScript + Vite）；bundle >500 KB 警告保留�
 - ORS Worker 真實步行路線、配額、錯誤、超時、金鑰保護及服務條款；手動畫線仍為非道路貼合模式。
 - GitHub Pages workflow 實際部署，Android／iPhone 真機、下載/匯入、鍵盤、不同網路，更新後資料遷移測試。
 - 暫未提供跨儲存的路段 Undo UI、任意幾何位置切割、永久刪除、店家管理或登入權限系統。
+
+## v0.4.0 第一階段遷移驗收（2026-12-18）
+
+- 檢查專案目錄、相符的 package.json / npm v3 lockfile、README、變更紀錄、資料模型、QA 紀錄、Firestore Rules／索引、Cloudflare Worker 及 GitHub Pages workflow。保留既有的 Cloudflare 與 GitHub 設定。
+- Windows 使用 Node.js 22.15.0 LTS、npm 10.9.2、Git 2.49.0.windows.1。預設 Java 為 17.0.12，Emulator 使用已安裝的 Java 25 LTS。Firebase CLI 16.0.0、Rules Unit Testing 4.0.1 安裝於專案開發依賴。
+- v0.3.0 的 `npm ci`、45/45 測試與 production build 通過，匯入原始碼建立本機提交 `997a0f3` 與標籤 `v0.3.0`。v0.4.0 原有單元測試 45/45，production build 通過。主 JS 由 932.51 kB 至 933.61 kB，兩版均有 Vite 大於 500 kB 的警告；正式輸出未包含 Emulator demo 設定。
+- 桌面瀏覽器在 `127.0.0.1:5173` 驗證四校地圖與圖磚、兩點手動路線儲存及重整保留、軟刪除與復原、招商金額 9,000 元和正確的 15%／51,000 元剩餘金額、資料管理入口。操作期間 Console 無錯誤或警告。使用本機 QA 資料，金額已還原，測試路線已軟刪除。
+- 原始碼與設定檔的常見憑證格式掃描無命中。確認本機環境變數、Wrangler 秘密檔、私鑰與 Firebase 匯出目錄命中 Git 忽略規則。`npm audit --omit=dev` 從 4 筆高風險套件報告降為 0。Firebase CLI 開發依賴樹仍有 7 筆中度套件報告。
+- 正式 Firebase、App Check 執行、手機真機、ORS 實際路由、GitHub Pages 上架留待後續。公開匿名編輯依然允許跨匿名帳號修改，規則無法完整檢查巢狀幾何。
+
+### 本機 Firebase Emulator
+
+- Firebase CLI 啟動 Firestore Emulator 1.23.0（8080）與 Authentication Emulator（9099），程序使用固定 demo 專案及本機 loopback。下載檔以官方 SHA-256 核對。
+- `npm run test:emulator` 通過 11 項案例。兩位獨立的 Auth Emulator 匿名客戶端實際讀寫、訂閱新增／軟刪除／復原、並行編輯只接受一筆。路線前版快照與更新原子提交，備份合併維持不覆蓋，招商金額更新與過期版本拒絕通過。
+- Rules Unit Testing 驗證未登入寫入、錯誤欄位、非法金額、跳版、履歷單獨寫入或不符、永久刪除和狀態轉換時夾帶編輯皆遭拒。
+- 並行測試發現 Firestore 可能先回報權限拒絕。資料層從伺服器確認版本確實改變時回傳版本衝突，保留既有 UI 的衝突及草稿流程。
+- 桌面瀏覽器在 `127.0.0.1:5174` 驗證 Emulator 模式標示、兩點路線儲存與重整讀取、軟刪除、復原和招商金額更新。測試金額 9,000 元顯示達成率 15%／剩餘 51,000 元，操作期間 Console 無錯誤或警告。

@@ -1,5 +1,6 @@
 import {manualSegment,uid,validateSegment,type Mode,type Segment,type Waypoint} from '../domain/routes'
-export const walkingAvailable=Boolean(import.meta.env.VITE_ROUTING_PROXY_URL)
+import {firebaseEmulatorMode} from './storageMode'
+export const walkingAvailable=!firebaseEmulatorMode && Boolean(import.meta.env.VITE_ROUTING_PROXY_URL)
 export async function connect(a:Waypoint,b:Waypoint,mode:Mode):Promise<Segment> {
   if(mode==='manual')return manualSegment(a,b)
   if(!walkingAvailable)throw Error('尚未設定步行路線服務，請切換手動繪製。')

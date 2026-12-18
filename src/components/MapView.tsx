@@ -3,6 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {SCHOOLS,school,type Point} from '../domain/schools'
 import {type Route} from '../domain/routes'
+import {firebaseEmulatorMode} from '../services/storageMode'
 interface Props{
  routes:Route[]; draft:Route|null; activeId:string|null; deleting:boolean; range:number[];
  selectedIndex:number|null; canEdit:boolean; busy:boolean; focus:{type:'schools'|'route';route?:Route;seq:number}
@@ -18,13 +19,17 @@ export function MapView(props:Props){
   if(!el.current)return
   const map=L.map(el.current,{zoomControl:false,attributionControl:true,zoomSnap:.5,zoomDelta:.5,minZoom:3,maxZoom:19,preferCanvas:false}).setView([24.153062,120.673245],13)
   mapRef.current=map
-  if(import.meta.env.VITE_ROUTING_PROXY_URL)map.attributionControl.addAttribution('<a href="https://openrouteservice.org/">openrouteservice.org</a>');
-  const tile=L.tileLayer(import.meta.env.VITE_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-    maxZoom:19,attribution:import.meta.env.VITE_TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map)
-  let hasLoaded=false, errors=0
-  tile.on('tileerror',()=>{if(++errors>=3&&!hasLoaded)latest.current.onTileError(true)})
-  tile.on('tileload',()=>{hasLoaded=true;latest.current.onTileError(false)})
+  if(firebaseEmulatorMode){
+   map.attributionControl.addAttribution('模擬器測試地圖')
+  }else{
+   if(import.meta.env.VITE_ROUTING_PROXY_URL)map.attributionControl.addAttribution('<a href="https://openrouteservice.org/">openrouteservice.org</a>');
+   const tile=L.tileLayer(import.meta.env.VITE_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+     maxZoom:19,attribution:import.meta.env.VITE_TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+   }).addTo(map)
+   let hasLoaded=false, errors=0
+   tile.on('tileerror',()=>{if(++errors>=3&&!hasLoaded)latest.current.onTileError(true)})
+   tile.on('tileload',()=>{hasLoaded=true;latest.current.onTileError(false)})
+  }
   const schools=L.layerGroup().addTo(map)
   SCHOOLS.forEach(s=>{
     const marker=L.marker(xy(s.position),{icon:L.divIcon({className:'school-marker',html:'<span class="school-pin">學</span>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(schools)

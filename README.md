@@ -1,6 +1,6 @@
 # 四校聯合音樂展演招商路線地圖
 
-版本：0.3.0（開發預覽，2026-12-17）
+版本：0.4.0（第一階段，本機 Firebase Emulator）
 
 ## 專案目標
 
@@ -25,7 +25,7 @@
 | 途經點順序拖曳 | 已實作並驗證；僅重算必要鄰接路段，禁止跨越已刪除區段排序 |
 | 各校招商目標、已募得、剩餘、達成率及合計 | 已實作，金額更新及刷新後持久化已驗證 |
 | 招商統計 Firestore collection / 規則 | 已準備，待連真實 Firebase |
-| Firebase 即時監聽、匿名驗證、版本衝突及歷史版本交易 | 程式與 Rules 已準備；尚未接上實際 Firebase 或執行 Emulator Rules 驗證 |
+| Firebase 即時監聽、匿名驗證、版本衝突及歷史版本交易 | 支援 Auth 與 Firestore Emulator；正式 Firebase 待串接 |
 | ORS foot-walking 自動貼合 | 前端介面、代理 Worker 已實作；尚未設定金鑰或實際呼叫 |
 | GitHub Actions / Pages | 工作流程已準備；尚未部署至使用者 GitHub |
 | Android/iPhone | 響應式 CSS 已實作，尚未經實機驗收 |
@@ -35,7 +35,7 @@
 
 ## 安裝
 
-需要 Node.js 22 以上（支援 strip-types 測試）及 npm。
+需要 Node.js 22.13 以上及 npm。
 
     npm ci
     npm run dev
@@ -118,7 +118,30 @@
 
 資料模型：每筆 Route 具有 id、schoolId、name、date、notes、points、segments、version、status、createdAt、updatedAt。每個 Segment 分別儲存 from/to、geometry、distanceMeters、mode。順序由陣列位置決定；gap 不含道路幾何。每次正式儲存使用預期版本，雲端版本不合即拒絕，保留前一版本快照。Firestore 單筆文件及索引有上限，前端限制最多 100 點與約 700 KB JSON。
 
-## Firebase（等拿到電腦再設定）
+## 本機 Firebase Emulator
+
+使用 Node.js 22.13 以上與 Java 25 以上（此專案鎖定的 Firebase CLI 16 需要 Java 25）。Windows 上若已有較新版 JDK，但 `java -version` 仍指向舊版，在目前 PowerShell 視窗切換即可，例如：
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-25'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+java -version
+```
+
+在專案根目錄執行以下命令。首次啟動會下載 Firestore 模擬器，請在有網路時完成下載。
+
+```sh
+npm ci
+npm test
+npm run test:emulator
+npm run build
+```
+
+`test:emulator` 會啟動 Auth 和 Firestore、清除本次 demo Firestore 的測試資料、執行測試並關閉模擬器。執行前先停止同一組連接埠上的手動模擬器。
+
+手動驗收時，在第一個終端執行 `npm run emulators`，在第二個執行 `npm run dev:emulator`，開啟 http://127.0.0.1:5174/ 並確認頁首顯示「Firebase 模擬器」。兩個 Firebase 服務只監聽 `127.0.0.1`（Firestore 8080、Auth 9099），使用 `demo-four-school-sponsor-map`，首次寫入時透過 Auth Emulator 匿名驗證。此模式使用獨立草稿與記憶體匿名帳號，Firestore 資料於停止後清除。模式不讀取正式 Firebase、App Check 或 ORS 設定，也不需要登入。模擬器地圖保留學校標記、途經點與路線，省略外部街道圖磚。一般 `npm run dev` 用原有的 Firebase Web 設定或瀏覽器儲存；正式 build 使用一般模式。
+
+## 下一階段 Firebase 正式串接
 
 官方文件：https://firebase.google.com/docs/web/setup
 1. 在 Firebase Console 建立專案，加入 Web App，取得 client config。
@@ -131,7 +154,7 @@
        npx firebase-tools deploy --only firestore --project YOUR_PROJECT_ID
 
 6. 檢查 Firebase Authentication 授權網域是否包含 GitHub Pages 網域；部署前依你的 App Check 規劃設定 reCAPTCHA Enterprise 網域與 Firebase Firestore App Check，先觀察再啟用 enforcement。可填 VITE_FIREBASE_APP_CHECK_SITE_KEY。
-7. 先以兩個不同瀏覽器測試新增、修改、交易衝突、軟刪除、應用規則，再讓四校使用。**目前 Rules 尚未透過 emulator 實際驗證，因此不是已驗證的安全保證。**
+7. 先以兩個不同瀏覽器測試新增、修改、交易衝突、軟刪除、應用規則，再讓四校使用。正式專案上的授權、App Check 及跨裝置行為需獨立驗收。
 8. 設定 Firebase 用量監控及預算告警（告警不是硬上限）。公開匿名使用者仍可修改其他人的路線；App Check、規則及歷史備份降低風險但無法確認學生身分。正式公開前接受此風險，或後續加入校方共用編輯授權。v0.3.0 為支援交易讀取不存在的 ID 及復原，匿名認證後也可讀取軟刪除路線；軟刪除不是資訊抹除。禁止存放個資。安全規則只能限制頂層結構、數量及版本，不能完整逐一驗證列表幾何，公開部署前需評估可信後端或其他寫入限制。
 
 Firebase 預覽與本機資料隔離，配置完成後資料來源切換至 Firestore；不會默默把測試路線上傳。若有需要保留本機資料，先匯出 JSON，待另行審核匯入流程（v0.3.0 可從「資料管理」選擇 JSON、安全預覽再匯入；不覆蓋既有 ID）。

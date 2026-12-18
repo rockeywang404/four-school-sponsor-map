@@ -1,8 +1,9 @@
 import {copy,validate,validId,validTimestamp,uid,type Route,type Mode} from '../domain/routes.ts'
 import {readLocal,writeLocal} from './browserStorage.ts'
 import {exclusive} from './localStore.ts'
+import {firebaseEmulatorMode} from './storageMode.ts'
 export interface DraftRecord {id:string;route:Route;mode:Mode;savedAt:string}
-const KEY='four-schools-drafts-v1'
+const KEY=firebaseEmulatorMode?'four-schools-emulator-drafts-v1':'four-schools-drafts-v1'
 export function validateDraft(record:DraftRecord){
  if(!record||!validId(record.id)||!validTimestamp(record.savedAt)||!['manual','walking'].includes(record.mode)||record.route?.status!=='active')throw Error('草稿資料無效。')
  validate(record.route,true)
