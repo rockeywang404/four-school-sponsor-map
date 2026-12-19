@@ -1,20 +1,21 @@
 # GitHub Pages 部署指南
 
-目前 Git 只有本機 `main`，未設定遠端。GitHub Free 的 Pages 一般需要公開 repository。公開原始碼和公開網站均應先取得授權；在此之前可用私人 repository 進行 build 驗證，或直接使用本機 preview。第三階段未建立 GitHub repository 或觸發任何公開部署。
+目標為公開 repository [rockeywang404/four-school-sponsor-map](https://github.com/rockeywang404/four-school-sponsor-map)，Pages 候選網址為 https://rockeywang404.github.io/four-school-sponsor-map/ 。GitHub Free 的 Pages 可使用公開 repository。原始碼發布與 Pages 發布分開授權。
 
 ## Repository 與 Actions
 
 1. 在 GitHub 建立空的 repository。選好可見性後，從專案根目錄設定遠端並推送。
 
    ```sh
-   git remote add origin https://github.com/YOUR_OWNER/YOUR_REPO.git
+   git remote add origin https://github.com/rockeywang404/four-school-sponsor-map.git
    git push -u origin main
+   git push origin refs/tags/v0.3.0:refs/tags/v0.3.0
    ```
 
 2. 到 repository 的 **Settings → Secrets and variables → Actions → Variables**，建立 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_APP_ID`，值取自既有 Firebase Web App，沿用預設 Firebase authDomain。這些是公開前端設定。App Check 驗證完成時才設定相對應的公開 `VITE_FIREBASE_APP_CHECK_SITE_KEY`。替代圖磚服務可另外填 `VITE_TILE_URL` 和 `VITE_TILE_ATTRIBUTION`。Admin 憑證、服務帳戶金鑰及 debug token 都不可放入這些變數或提交。
 3. 從 **Actions → Build and deploy GitHub Pages → Run workflow** 保留 `publish=false`，驗證 `npm ci`、Node 測試、Auth／Firestore Emulator 和 `npm run build:cloud`。Emulator 在 Java 25 上執行，使用 demo 專案。 Cloud 建置輸出 `dist-cloud/`。
 4. 公開上架獲授權後，在 **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**。在 **Settings → Environments → github-pages** 設定允許部署的分支，依 repository 可用功能設定核准規則。
-5. 確認 Firebase Authentication 的 Authorized domains 與網站來源相容。如需新增，填 `YOUR_OWNER.github.io` 或實際 custom hostname，不含 `https://` 或 repository 路徑。確認正常瀏覽器背景匿名認證、Cloud 模式標示、四校地圖與路線列表。正式 App Check 的 reCAPTCHA key 也應使用相同正式 hostname；保留 Web SDK 的 Firebase authDomain。
+5. 確認 Firebase Authentication 的 Authorized domains 與網站來源相容。如需新增，填 `rockeywang404.github.io` 或實際 custom hostname，不含 `https://` 或 repository 路徑。確認正常瀏覽器背景匿名認證、Cloud 模式標示、四校地圖與路線列表。正式 App Check 的 reCAPTCHA key 也應使用相同正式 hostname；保留 Web SDK 的 Firebase authDomain。
 6. 確認權限風險已獲接受後才以 `publish=true` 觸發 workflow。先成功建置再上傳 Pages artifact。沒有 push 自動部署觸發條件。deploy job 使用 `github-pages` environment，並只在該 job 取得 Pages 寫入與 OIDC 權限。
 
 ## 子目錄預覽
@@ -51,3 +52,5 @@ npm run preview:cloud -- --base /four-school-sponsor-map/
 4. localhost 除錯使用獨立 Firebase 專案與 `npm run dev:cloud-debug`，不共用正式專案 token。App Check 不能識別四校使用者，仍應檢查匿名修改、惡意請求消耗 Spark 配額的風險。在 Firebase Console → Firestore → Usage 監控讀寫及儲存。
 
 參考 [Firebase App Check Web 設定](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider) · [Firestore 用量與配額](https://firebase.google.com/docs/firestore/quotas)。
+
+正式發佈驗收與 Android/iPhone 清單見 [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md)。事件期間的唯讀規則與復原步驟見 [FIRESTORE_INCIDENT.md](FIRESTORE_INCIDENT.md)。

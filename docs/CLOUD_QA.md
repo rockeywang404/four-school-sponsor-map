@@ -42,3 +42,10 @@ App Check enforcement 尚未啟用。公開開放前仍須決定編輯者授權�
 - 測試時選用原本沒有招商文件的學校，驗證金額即時同步、過期金額寫入拒絕。兩組客戶端與瀏覽器預覽都不需要路由服務。
 - 對本輪標記路線執行 JSON 備份及合併，舊道路幾何原樣讀回；重複匯入跳過。SDK 模擬離線時拒絕伺服器讀取，重新連線後讀回已保存版本。第三階段為兩個 SDK 客戶端及一個子目錄預覽瀏覽器；跨實體手機驗收留待上架前。
 - 使用唯一標記、文件 ID 和更新時間前置條件清理本輪路線、歷史快照與該測試金額，確認 2 條測試路線、3 筆歷史快照、1 筆招商文件均已移除，並移除本輪 3 個測試匿名帳號。既有正式文件及 Firebase 規則、索引保持原樣；未啟用 Cloud Billing。
+
+## 第四階段安全性預驗收
+
+- 核對正式專案生效的 Firestore Rules 與本機完全一致，確認 Anonymous Authentication 已啟用、Cloud Billing 停用。正式 Firestore 確實拒絕未認證的建立，以及匿名客戶端寫入非法初始版本。已核對兩筆候選測試路線均未留下，並移除臨時匿名帳號。
+- 預計的 Pages hostname `rockeywang404.github.io` 目前未列於 Firebase Auth Authorized domains。Firebase App Check 的 Web App 尚無 reCAPTCHA Enterprise 設定，Firestore 未回報啟用 enforcement。正式網域與合法流量相容性留待可驗證的候選環境。
+- 匿名使用者仍可修改其他路線及四校統計。規則驗證欄位、型別、版本及部分路段結構，不能逐一驗證任意長度的巢狀幾何。免費配額可能因異常流量用盡。看 Firebase Console 的 Firestore Usage，追蹤讀、寫、刪除趨勢及 App Check Metrics。緊急暫停寫入及恢復詳見 FIRESTORE_INCIDENT.md。
+- 第四階段正式 Pages 的雙瀏覽器、實機與公開測試必須獨立記錄，前階段結果與本輪 Firestore 預驗收僅作基準。

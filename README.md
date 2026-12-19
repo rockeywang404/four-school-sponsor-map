@@ -1,6 +1,6 @@
 # 四校聯合音樂展演招商路線地圖
 
-版本：0.4.0（第三階段，手動繪製 MVP）
+版本：0.4.0（第四階段，GitHub Pages 發布準備）
 
 ## 專案目標
 
@@ -185,7 +185,7 @@ ORS adapter 與 Cloudflare Worker 保留在原始碼中，暫停執行及部署�
 
 - 在 Cloud 模式開啟「資料管理」→「匯出完整備份」。定期保留 JSON 到受控位置，包含現有路線、軟刪除路線及招商統計。草稿保留在本機瀏覽器，Firestore 歷史子集合由管理者維護。
 - 路線誤刪時，在「最近刪除的路線」選擇復原。若要匯入備份，先查看重複與衝突預覽。合併只新增未存在的 ID，正式資料的歷史回復須另外由管理者處理。
-- GitHub Pages 工作流程僅手動執行。預設 `publish=false` 只跑安裝、測試與建置；公開部署需取得授權後才勾選 `publish`。完整設定、失敗排查與復原見 [GitHub Pages 部署指南](docs/GITHUB_PAGES.md)。
+- GitHub Pages 工作流程僅手動執行。預設 `publish=false` 只跑安裝、測試與建置；公開部署需取得授權後才勾選 `publish`。完整設定、失敗排查與復原見 [GitHub Pages 部署指南](docs/GITHUB_PAGES.md)。正式網址與實機驗收見 [公開測試驗收](docs/RELEASE_ACCEPTANCE.md)，異常寫入處理見 [Firestore 緊急操作](docs/FIRESTORE_INCIDENT.md)。
 
 ## 驗收建議
 
