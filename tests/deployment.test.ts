@@ -15,7 +15,12 @@ test('Local 與 Cloud 可在無 ORS 設定下啟動，且啟動模組不載入 O
   Object.assign(process.env,publicConfig)
   delete process.env.VITE_ROUTING_PROXY_URL
   for(const mode of ['development','cloud']){
-   const server=await createServer({mode,server:{middlewareMode:true,watch:null,ws:false}})
+   const server=await createServer({
+    mode,
+    // This test transforms application modules without requesting optimized dependencies.
+    optimizeDeps:{noDiscovery:true,include:[]},
+    server:{middlewareMode:true,watch:null,ws:false}
+   })
    try{
     const app=await server.transformRequest('/src/App.tsx')
     const map=await server.transformRequest('/src/components/MapView.tsx')

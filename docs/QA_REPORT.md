@@ -115,4 +115,5 @@ Production build：通過（TypeScript + Vite）；bundle >500 KB 警告保留�
 - 完整檢查可發布的 Git 歷史與檔案。原有提交身分已用經確認的 GitHub noreply 身分統一。檔案樹、提交訊息、時間與階段順序逐筆比對一致。v0.3.0 指向對應基準提交。原始歷史備份與 SHA 對照存放在本機，未加入 repository。
 - 檔案掃描未命中常見金鑰格式，未發現使用者目錄絕對路徑或上傳的正式資料。文件內有可攜性說明用的 Windows JDK 安裝路徑，測試案例使用合成 fixture。檢查環境檔、Firebase 匯出、除錯資料與建置輸出都由 Git 忽略。
 - 歷史整理前後均重跑 49 項 Node 及 13 項 Emulator 測試，Local 與 Cloud production build 通過。兩種建置仍有 Vite 大型 chunk 警告，Cloud 使用相對子目錄資產。
-- GitHub 目標 repository 已確認。單獨記錄遠端 main／標籤核對及 Actions `publish=false` 結果。公開 Pages 與 App Check 相容性驗收留待授權後，細項見 RELEASE_ACCEPTANCE.md。
+- 已核對清理後的 main 與 v0.3.0 標籤，設定四項 Firebase Web SDK Repository Variables 與 GitHub Actions Pages Source。首次 `publish=false` 執行通過 `npm ci`，Ubuntu runner 的 Vite 啟動測試有未完成的等待。修正後，測試伺服器只轉換待驗證的應用模組，停用此測試用不到的背景依賴掃描。[首次 Actions 執行](https://github.com/rockeywang404/four-school-sponsor-map/actions/runs/50442759893)
+- 公開 Pages 與 App Check 相容性驗收留待授權後，細項見 RELEASE_ACCEPTANCE.md。

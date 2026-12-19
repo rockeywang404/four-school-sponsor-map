@@ -3,6 +3,7 @@
 ## 0.4.0 — 第四階段（公開測試準備）
 - 整理公開 Git 歷史的作者及提交者資訊，保留各階段內容及 v0.3.0 版本標籤。
 - 完善 GitHub Actions／Pages、真機驗收與 Firestore 緊急停止寫入指南。
+- 調整無 ORS 啟動測試，在 GitHub Actions 的 Ubuntu runner 上停用測試用 Vite 伺服器的背景依賴掃描。
 
 ## 0.4.0 — 第三階段（手動繪製 MVP）
 - 僅顯示手動繪製，距離標為依座標估算。暫停 ORS 與 Cloudflare Worker 的執行及環境設定。
