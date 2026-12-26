@@ -178,7 +178,7 @@ export default function App(){
  const mapProps={routes:visible,draft,activeId,deleting,range,selectedIndex:selected,canEdit:!!draft,busy,focus,onMapClick:addPoint,onPointClick:selectPoint,onPointMove:movePoint,onRouteClick:seeRoute,onTileError:setTileError}
  return <div className="app">
   <header className="app-header">
-   <div className="brand"><div className="brand-mark"><Map size={27} strokeWidth={2.2}/></div><div><h1>四校招商地圖</h1><p>2027 四校聯合音樂展演</p></div></div>
+   <div className="brand"><div className="brand-mark"><Map size={27} strokeWidth={2.2}/></div><div><h1>四省中熱音聯展</h1><p>2027 四校聯合音樂展演</p></div></div>
    <div className="header-actions"><span className={'connection '+((cloudConfigured||firebaseEmulatorMode)&&!syncError?'online':'')} title={firebaseEmulatorMode?'本機 Firebase Emulator':cloudConfigured?'雲端共享模式':'開發預覽，路線只儲存在目前瀏覽器'}><span className="status-dot"/>{firebaseEmulatorMode?(syncError?'模擬器同步異常':'Firebase 模擬器'):cloudConfigured?(syncError?'同步異常':firebaseAppCheckDebugMode?'App Check 除錯':'雲端模式'):persistence==='memory'?'暫存模式':'本機預覽'}</span><button className="icon-button" title="使用說明" aria-label="使用說明" onClick={()=>setInfoOpen(true)}><Info size={21}/></button></div>
   </header>
   {syncError&&<div className="error-strip" role="alert">{syncError}</div>}

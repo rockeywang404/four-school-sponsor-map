@@ -117,3 +117,10 @@ Production build：通過（TypeScript + Vite）；bundle >500 KB 警告保留�
 - 歷史整理前後均重跑 49 項 Node 及 13 項 Emulator 測試，Local 與 Cloud production build 通過。兩種建置仍有 Vite 大型 chunk 警告，Cloud 使用相對子目錄資產。
 - 已核對清理後的 main 與 v0.3.0 標籤，設定四項 Firebase Web SDK Repository Variables 與 GitHub Actions Pages Source。首次 `publish=false` 執行通過 `npm ci`，Ubuntu runner 的 Vite 啟動測試有未完成的等待。修正後，測試伺服器只轉換待驗證的應用模組，停用此測試用不到的背景依賴掃描。[首次 Actions 執行](https://github.com/rockeywang404/four-school-sponsor-map/actions/runs/50442759893)
 - 公開 Pages 與 App Check 相容性驗收留待授權後，細項見 RELEASE_ACCEPTANCE.md。
+
+## v0.4.1 線型與網站名稱回歸
+
+- 52 項 Node 測試通過，包含三項儲存狀態線型回歸測試。13 項 Firebase Emulator 測試通過。Cloud production build 成功，保留既有大型 chunk 警告。
+- 在 demo Firebase Emulator 上，以兩個隔離 Chrome 工作階段確認新增草稿虛線、成功儲存立即轉實線、重整與同步後維持實線、取消編輯恢復實線、過期版本提交失敗時保留虛線草稿，以及重整後草稿復原。
+- 驗證刪除區間的紅色虛線與確認警告、撤銷、軟刪除復原及 JSON 備份。混合舊版 walking／manual 路段以編輯狀態決定線型，匯入、顯示與取消編輯後的幾何備份一致。
+- 頁首與分頁名稱均為「四省中熱音聯展」。320、360、390、412、430、768、1024、1440px 八種瀏覽器模擬寬度無標題換行、水平溢位或與右側按鈕重疊。Android／iPhone 實機仍由使用者驗收。

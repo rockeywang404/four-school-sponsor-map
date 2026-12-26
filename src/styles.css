@@ -361,7 +361,7 @@ a{color:var(--green)}
  .sidebar.edit-sidebar.sheet-full:not(.closed){height:82%;max-height:calc(100% - 52px)}
  .sidebar.edit-sidebar .field input,.sidebar.edit-sidebar .field select,.sidebar.edit-sidebar .field textarea,.fund-modal input{font-size:16px}
  .fund-values{gap:5px}
- .app-header .brand h1{white-space:normal}
+ .app-header .brand h1{white-space:nowrap}
  .map-legend{max-width:calc(100% - 70px)}
 }
 @media(max-height:500px){

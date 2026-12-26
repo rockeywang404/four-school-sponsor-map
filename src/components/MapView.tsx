@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import {SCHOOLS,school,type Point} from '../domain/schools'
 import {type Route} from '../domain/routes'
 import {firebaseEmulatorMode} from '../services/storageMode'
+import {routeLineStyle,type RouteDisplayState} from './routeLineStyle'
 interface Props{
  routes:Route[]; draft:Route|null; activeId:string|null; deleting:boolean; range:number[];
  selectedIndex:number|null; canEdit:boolean; busy:boolean; focus:{type:'schools'|'route';route?:Route;seq:number}
@@ -58,15 +59,16 @@ export function MapView(props:Props){
  useEffect(()=>{
   const group=draw.current;if(!group||!ready)return
   group.clearLayers()
-  const makeLine=(s:Route['segments'][number],color:string,weight:number,dash:string|undefined,onClick?:()=>void)=>{
+  const makeLine=(s:Route['segments'][number],schoolColor:string,weight:number,state:RouteDisplayState,onClick?:()=>void)=>{
    if(s.geometry.length<2)return
+   const {color,dashArray}=routeLineStyle(schoolColor,state)
    L.polyline(s.geometry.map(xy),{color:'#fff',weight:weight+4,opacity:.9,interactive:false}).addTo(group)
-   const line=L.polyline(s.geometry.map(xy),{color,weight,opacity:.94,dashArray:dash,lineJoin:'round',lineCap:dash?'butt':'round',bubblingMouseEvents:false,interactive:!!onClick}).addTo(group)
+   const line=L.polyline(s.geometry.map(xy),{color,weight,opacity:.94,dashArray,lineJoin:'round',lineCap:dashArray?'butt':'round',bubblingMouseEvents:false,interactive:!!onClick}).addTo(group)
    if(onClick)line.on('click',onClick)
   }
   props.routes.filter(r=>r.id!==props.draft?.id).forEach(route=>{
    const color=school(route.schoolId).color
-   route.segments.forEach(s=>makeLine(s,color,route.id===props.activeId?7:5,s.mode==='manual'?'11 8':undefined,props.draft?undefined:()=>latest.current.onRouteClick(route.id)))
+   route.segments.forEach(s=>makeLine(s,color,route.id===props.activeId?7:5,'saved',props.draft?undefined:()=>latest.current.onRouteClick(route.id)))
    if(route.id===props.activeId){
     const endpoints=[route.points[0],route.points.at(-1)].filter(Boolean)
     endpoints.forEach((p,i)=>L.circleMarker(xy(p!),{radius:7,color:'white',weight:2,fillColor:color,fillOpacity:1,interactive:false}).addTo(group).bindTooltip(i?'終點':'起點'))
@@ -75,7 +77,7 @@ export function MapView(props:Props){
   if(props.draft){
    const route=props.draft,color=school(route.schoolId).color
    const lo=Math.min(...props.range),hi=Math.max(...props.range)
-   route.segments.forEach((s,i)=>makeLine(s,props.range.length===2&&i>=lo&&i<hi?'#DC2626':color,7,props.range.length===2&&i>=lo&&i<hi?'11 9':s.mode==='manual'?'11 8':undefined))
+   route.segments.forEach((s,i)=>makeLine(s,color,7,props.range.length===2&&i>=lo&&i<hi?'deletion':'draft'))
    route.points.forEach((p,i)=>{
     const selected=props.range.includes(i)||i===props.selectedIndex
     const marker=L.marker(xy(p),{draggable:props.canEdit&&!props.deleting&&!props.busy,keyboard:true,zIndexOffset:500,
